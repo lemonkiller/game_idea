@@ -89,6 +89,7 @@ window.GIG = window.GIG || {};
         loop:     [{ key: 'genre', weight: 0.6 }, { key: 'goal', weight: 0.4 }],
         goal:     [{ key: 'genre', weight: 0.5 }, { key: 'loop', weight: 0.3 }, { key: 'level', weight: 0.2 }],
         level:    [{ key: 'genre', weight: 0.5 }, { key: 'loop', weight: 0.3 }, { key: 'mechanic', weight: 0.2 }],
+        control:  [{ key: 'genre', weight: 0.6 }, { key: 'mechanic', weight: 0.4 }],
         players:  [{ key: 'genre', weight: 0.6 }, { key: 'input', weight: 0.4 }],
         era:      [{ key: 'genre', weight: 0.4 }, { key: 'tone', weight: 0.3 }, { key: 'subject', weight: 0.3 }],
         subject:  [{ key: 'genre', weight: 0.4 }, { key: 'era', weight: 0.3 }, { key: 'tone', weight: 0.3 }],
@@ -109,7 +110,7 @@ window.GIG = window.GIG || {};
 
     var DRAW_ORDER = [
         'genre', 'subject', 'era', 'mechanic', 'hook', 'cast',
-        'loop', 'goal', 'level', 'players',
+        'loop', 'goal', 'level', 'control', 'players',
         'view', 'tone', 'art', 'audio',
         'limit', 'scope', 'platform', 'input', 'business', 'fun', 'audience'
     ];

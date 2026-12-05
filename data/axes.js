@@ -7,7 +7,7 @@ window.GIG.data = window.GIG.data || {};
     var GIG = window.GIG;
 
     // ---------------------------------------------------------------------
-    // 二十一条轴。layer 取值 play / world / look / limit，界面按层折叠。
+    // 二十二条轴。layer 取值 play / world / look / limit，界面按层折叠。
     // minPicks / maxPicks 决定本轴一次抽几条；target 是本轴的目标词条数。
     // ---------------------------------------------------------------------
     var AXES = [
@@ -63,6 +63,12 @@ window.GIG.data = window.GIG.data || {};
             key: 'level', label: '地图与关卡结构', layer: 'play',
             minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'cyan',
             hint: '空间如何组织，关卡怎样串联与推进',
+            groups: []
+        },
+        {
+            key: 'control', label: '操控粒度', layer: 'play',
+            minPicks: 1, maxPicks: 1, target: 16, defaultOn: true, color: 'green',
+            hint: '玩家在游戏里主要操作什么，是一个具体角色、一队单位、一套系统，还是不操作任何对象',
             groups: []
         },
         {

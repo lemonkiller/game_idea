@@ -149,7 +149,7 @@ function checkAxisMeta(GIG) {
         if (typeof axis.defaultOn !== 'boolean') fail(axis.key + ' 缺少 defaultOn');
         if (!axis.hint) fail(axis.key + ' 缺少 hint');
     });
-    ['genre', 'mechanic', 'loop', 'goal', 'level', 'players', 'era', 'subject', 'hook', 'cast',
+    ['genre', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
         'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'scope', 'business', 'fun', 'audience'
     ].forEach(function (key) {
         if (!keys[key]) fail('轴清单缺少 ' + key);
@@ -662,6 +662,26 @@ function checkPrompt(GIG, stats) {
     var doc = GIG.prompt.compile(stats.sample.sel, { interlock: stats.sample.trace.interlock });
     GIG.prompt.CHAPTER_TITLES.forEach(function (title) {
         if (doc.indexOf(title) === -1) fail('提示词缺少章节：' + title);
+    });
+    // 操控粒度小节逐条核对：真实词库里十六条各编译一次提示词，样例模式只用抽中那条
+    var controlPool = (GIG.data && Array.isArray(GIG.data.control) && GIG.data.control.length)
+        ? GIG.data.control
+        : (stats.sample.sel.control || []);
+    controlPool.forEach(function (controlItem) {
+        var sel = {};
+        Object.keys(stats.sample.sel).forEach(function (key) { sel[key] = stats.sample.sel[key]; });
+        sel.control = [controlItem];
+        var controlDoc = GIG.prompt.compile(sel, { interlock: stats.sample.trace.interlock });
+        var controlLine = '### 操控粒度：' + controlItem.name;
+        var ch2 = controlDoc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
+        if (ch2.indexOf(controlLine) === -1) {
+            fail('提示词第二章缺少操控粒度小节：' + controlItem.name);
+            return;
+        }
+        var body = (ch2.split(controlLine)[1] || '').split('\n### ')[0];
+        if (body.indexOf(controlItem.desc) === -1) {
+            fail('提示词第二章操控粒度小节内容与词条不一致：' + controlItem.name);
+        }
     });
     if (doc.indexOf('秒级循环') === -1) fail('提示词第二章缺少秒级循环');
     if (doc.indexOf('分钟级循环') === -1) fail('提示词第二章缺少分钟级循环');

@@ -128,6 +128,7 @@ window.GIG = window.GIG || {};
         var loop = first(sel, 'loop');
         var goal = first(sel, 'goal');
         var level = first(sel, 'level');
+        var control = first(sel, 'control');
         var players = first(sel, 'players');
         var era = first(sel, 'era');
         var subject = first(sel, 'subject');
@@ -200,6 +201,11 @@ window.GIG = window.GIG || {};
                 var kind = item.weight === 'core' ? '核心机制' : (item.weight === 'support' ? '支撑机制' : '机制');
                 ch2.push('- **' + item.name + '（' + kind + '）**：' + sentence(item.desc));
             });
+        }
+        if (control) {
+            ch2.push('');
+            ch2.push('### 操控粒度：' + control.name);
+            ch2.push(sentence(control.desc));
         }
         if (loop) {
             ch2.push('');
