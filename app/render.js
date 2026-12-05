@@ -106,12 +106,10 @@ window.GIG = window.GIG || {};
         var locked = state.locked.has(axis.key);
         var missing = !(GIG.data[axis.key] || []).length;
         var style = LAYER_STYLES[axis.layer] || LAYER_STYLES.play;
-        var borderClass = locked
-            ? 'bg-od-yellow/5 border-od-yellow/70'
-            : (on ? 'bg-od-bg/75 border-od-border/80' : 'bg-od-panel/50 border-od-border/40');
         var name = item ? item.name : (missing ? '缺词库文件' : '未启用');
+        // 锁定用左侧竖条与词条名颜色表示，关闭仍用灰色加删除线
         var nameClass = item
-            ? (on ? 'text-od-bright' : 'text-od-muted line-through')
+            ? (locked ? 'text-od-yellow' : (on ? 'text-od-bright' : 'text-od-muted line-through'))
             : 'text-od-muted';
         // 悬停提示带上卡面句与扩写注意点，不占版面
         var title = '';
@@ -120,13 +118,18 @@ window.GIG = window.GIG || {};
         }
         var toggleIcon = on ? EYE_ICON_ON : EYE_ICON_OFF;
         var btnClass = 'group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0';
+        // 锁定竖条绝对定位在行左缘，不参与行内排布，避免锁定的行文字右移
+        var lockBar = locked ? '<span class="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-od-yellow"></span>' : '';
         return ''
-            + '<div class="h-9 flex items-center gap-1 px-2 rounded-lg border min-w-0 transition-colors ' + borderClass + '">'
-            + '  <span class="text-[11px] font-mono shrink-0 ' + (on ? style.chip.split(' ')[0] : 'text-od-muted') + '">' + escapeHtml(axis.label) + '</span>'
-            + '  <span class="text-[13px] truncate flex-1 min-w-0 ' + nameClass + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(name) + '</span>'
-            + '  <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '关闭这张卡' : '开启这张卡') + '" class="' + btnClass + '">' + toggleIcon + '</button>'
-            + '  <button type="button" data-reroll="' + axis.key + '" title="重抽这张卡" class="' + btnClass + '">' + REROLL_ICON + '</button>'
-            + '  <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="' + btnClass + '">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
+            + '<div class="group relative flex items-center gap-2 h-10 px-3 min-w-0 transition-colors hover:bg-od-card/60">'
+            + lockBar
+            + '  <span class="w-10 shrink-0 text-left text-[11px] font-mono ' + style.chip.split(' ')[0] + '">' + escapeHtml(axis.label) + '</span>'
+            + '  <span class="flex-1 min-w-0 truncate text-[13px] ' + nameClass + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(name) + '</span>'
+            + '  <div class="flex items-center gap-1 shrink-0">'
+            + '    <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '关闭这张卡' : '开启这张卡') + '" class="' + btnClass + '">' + toggleIcon + '</button>'
+            + '    <button type="button" data-reroll="' + axis.key + '" title="重抽这张卡" class="' + btnClass + '">' + REROLL_ICON + '</button>'
+            + '    <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="' + btnClass + '">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
+            + '  </div>'
             + '</div>';
     }
 
@@ -147,8 +150,8 @@ window.GIG = window.GIG || {};
             var style = ROLE_STYLES[group.id] || LAYER_STYLES.play;
             var onCount = axes.filter(function (axis) { return state.enabled.has(axis.key); }).length;
             return ''
-                + '<details open class="rounded-lg border border-od-border/70 bg-od-panel/40 overflow-hidden">'
-                + '  <summary class="px-3 py-2 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-od-card/60">'
+                + '<details open class="rounded-lg overflow-hidden">'
+                + '  <summary class="px-3 py-2 border-b border-od-border/50 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-od-card/60">'
                 + '    <span class="flex items-center gap-2 min-w-0">'
                 + '      <span class="w-1.5 h-3.5 rounded-full ' + style.bar + ' shrink-0"></span>'
                 + '      <span class="text-[13px] font-bold text-od-bright">' + escapeHtml(group.label) + '</span>'
@@ -156,7 +159,7 @@ window.GIG = window.GIG || {};
                 + axes.length + ' 张 · 启用 ' + onCount + '</span>'
                 + '    </span>'
                 + '  </summary>'
-                + '  <div class="p-1.5 flex flex-col gap-1">'
+                + '  <div class="divide-y divide-od-border/40">'
                 + axes.map(axisCards).join('')
                 + '  </div>'
                 + '</details>';
