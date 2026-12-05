@@ -124,7 +124,6 @@ window.GIG = window.GIG || {};
         }
         return picks.map(function (item, index) {
             var meta = [];
-            if (axis.key === 'genre' && picks.length > 1) meta.push(index === 0 ? '主' : '副');
             if (axis.key === 'mechanic') meta.push(item.weight === 'core' ? '核心' : '支撑');
             var gl = groupLabel(axis, item.group);
             if (gl) meta.push(gl);
@@ -140,7 +139,6 @@ window.GIG = window.GIG || {};
         var on = state.enabled.has(axis.key);
         var locked = state.locked.has(axis.key);
         var picks = state.sel ? state.sel[axis.key] : null;
-        var aff = state.trace && state.trace.affinity ? state.trace.affinity[axis.key] : null;
         var missing = !(GIG.data[axis.key] || []).length;
         var borderClass = locked
             ? 'bg-od-yellow/5 border-od-yellow/70'
@@ -154,7 +152,6 @@ window.GIG = window.GIG || {};
             + (axis.maxPicks > 1 ? '<span class="text-[11px] font-mono text-od-cyan/80 shrink-0">×' + axis.maxPicks + '</span>' : '')
             + '    </button>'
             + '    <div class="flex items-center gap-0.5 shrink-0">'
-            + (aff !== null && aff !== undefined ? '<span class="text-[11px] font-mono text-od-muted mr-1">亲和 ' + aff + '</span>' : '')
             + '      <button type="button" data-reroll="' + axis.key + '" title="只重抽这条轴" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer">' + REROLL_ICON + '</button>'
             + '      <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
             + '    </div>'
@@ -204,7 +201,7 @@ window.GIG = window.GIG || {};
         var traceText = '';
         if (state.trace) {
             var t = state.trace;
-            traceText = '平均亲和 ' + t.avgAffinity + ' · 修复 ' + t.fixes.length + ' 次 · 重试 ' + t.retries + ' 次';
+            traceText = '修复 ' + t.fixes.length + ' 次 · 重试 ' + t.retries + ' 次';
             if (!t.ok) traceText += ' · 残留冲突 ' + t.residual.length;
         }
         if (el.traceLabel) el.traceLabel.textContent = traceText;

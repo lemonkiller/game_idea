@@ -72,20 +72,19 @@ var STUB_TAG_POOL = ['epic', 'tactical', 'fast', 'grim', 'idle', 'solo', 'small'
 var STUB_ATTRS = {
     pace: ['快', '中', '慢'],
     tone: ['严肃', '轻松', '悬疑', '温暖'],
-    combat: ['战斗', '非战斗', '策略', '潜行'],
     space: ['平面2D', '立体3D', '网格', '界面'],
     scale: ['微观个体', '小队', '宏观建造', '小队']
 };
 
 function stubEntry(axis, axisIndex, i) {
     var entry = {
-        // 名称带轴序号：结构校验要断言主张层不含任何 genre 词条名称，各轴同名会让这条断言失去意义
+        // 名称带轴序号：各轴同名会让轴行与说明行的断言失去意义
         name: STUB_NAMES[i] + axisIndex,
         plain: STUB_PLAIN,
         desc: STUB_DESC,
         pace: [STUB_ATTRS.pace[i % 3]],
         tone: [STUB_ATTRS.tone[(i + axisIndex) % 4]],
-        // 样例数据统一带「策略」，保证 combat 硬兼容能通过；再用「战斗」制造两档取值
+        // 样例数据造两档 combat 属性取值，只用于属性取值校验
         combat: i % 2 === 0 ? ['战斗', '策略'] : ['策略'],
         space: [STUB_ATTRS.space[(i * 2 + axisIndex) % 4]],
         scale: [STUB_ATTRS.scale[(i + axisIndex * 2) % 3]],
@@ -108,9 +107,6 @@ function stubEntry(axis, axisIndex, i) {
         entry.secLoop = '每一秒内完成一次瞄准与一次闪避，判定窗口固定在六帧以内';
         entry.minLoop = '每一个分钟级段落清空一片区域，回收资源并决定下一步行进方向';
         entry.hourLoop = '每一个小时级阶段解锁一层新区域，把长期目标推进一个台阶';
-    }
-    if (axis.key === 'genre' || axis.key === 'subject' || axis.key === 'loop') {
-        entry.ref = '《样例参照》';
     }
     return entry;
 }
@@ -150,11 +146,13 @@ function checkAxisMeta(GIG) {
         if (typeof axis.defaultOn !== 'boolean') fail(axis.key + ' 缺少 defaultOn');
         if (!axis.hint) fail(axis.key + ' 缺少 hint');
     });
-    ['genre', 'time', 'spaceform', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
+    ['time', 'spaceform', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
         'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'scope', 'business', 'fun', 'audience'
     ].forEach(function (key) {
         if (!keys[key]) fail('轴清单缺少 ' + key);
     });
+    // genre 是成品玩法类型轴，已删除，轴清单里不再有它
+    if (keys.genre) fail('data/axes.js 仍有 genre 轴：这条轴已删除');
     var offCount = axes.filter(function (axis) { return axis.defaultOn === false; }).length;
     if (offCount !== 2) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求 business 与 players 两条');
 }
@@ -188,7 +186,7 @@ function checkTagTable(GIG) {
         if (!reasons[reasonKey]) fail('互斥对缺少理由：' + pair.join(' 与 '));
     });
     var values = GIG.attributeValues || {};
-    ['pace', 'tone', 'combat', 'space', 'scale'].forEach(function (name) {
+    (GIG.attributeKeys || []).forEach(function (name) {
         if (!Array.isArray(values[name]) || values[name].length === 0) fail('属性允许取值表缺少 ' + name);
     });
 }
@@ -247,7 +245,7 @@ function checkEntries(GIG, data) {
 
         var names = {};
         var sameValue = {};
-        ['pace', 'tone', 'combat', 'space', 'scale'].forEach(function (k) { sameValue[k] = {}; });
+        (GIG.attributeKeys || []).forEach(function (k) { sameValue[k] = {}; });
 
         pool.forEach(function (entry, index) {
             var where = axis.key + '[' + index + ']' + (entry && entry.name ? '（' + entry.name + '）' : '');
@@ -280,13 +278,13 @@ function checkEntries(GIG, data) {
             GIG.validateTags(entry).forEach(function (p) { fail(where + ' ' + p); });
             GIG.validateAttributes(entry).forEach(function (p) { fail(where + ' ' + p); });
 
-            ['pace', 'tone', 'combat', 'space', 'scale'].forEach(function (k) {
+            (GIG.attributeKeys || []).forEach(function (k) {
                 var v = entry[k];
                 if (Array.isArray(v)) v = v.join('/');
                 if (v) sameValue[k][v] = true;
             });
 
-            if (axis.key === 'genre' || axis.key === 'mechanic') {
+            if (axis.key === 'mechanic') {
                 if (!entry.group) warn(where + ' 缺少 group');
                 else if (!groupIds[axis.key][entry.group]) warn(where + ' group 非法：' + entry.group);
             }
@@ -303,13 +301,10 @@ function checkEntries(GIG, data) {
                     if (l < 20 || l > 45) warn(where + ' ' + k + ' 字数 ' + l + '，契约建议二十到四十五字');
                 });
             }
-            if (!STUB && ['genre', 'subject', 'loop'].indexOf(axis.key) !== -1 && !entry.ref) {
-                warn(where + ' 缺少 ref，契约要求玩法类型、题材、循环三条轴填写');
-            }
         });
 
         if (pool.length > 1) {
-            ['pace', 'tone', 'combat', 'space', 'scale'].forEach(function (k) {
+            (GIG.attributeKeys || []).forEach(function (k) {
                 if (Object.keys(sameValue[k]).length === 1) {
                     warn(axis.key + ' 的 ' + k + ' 全轴只有一个取值，契约要求不许全轴取同一个值');
                 }
@@ -332,13 +327,6 @@ function checkEntries(GIG, data) {
                 var cores = pool.filter(function (e) { return e.weight === 'core'; }).length;
                 if (cores === 0) warn('mechanic 轴没有 core 机制的词条');
             }
-            if (axis.key === 'genre') {
-                var byGroup = {};
-                pool.forEach(function (e) { byGroup[e.group] = (byGroup[e.group] || 0) + 1; });
-                (axis.groups || []).forEach(function (g) {
-                    if (!byGroup[g.id]) warn('genre 分组没有词条：' + g.label);
-                });
-            }
             if (axis.key === 'mechanic') {
                 var groups = {};
                 pool.forEach(function (e) { groups[e.group] = (groups[e.group] || 0) + 1; });
@@ -355,7 +343,7 @@ function checkEntries(GIG, data) {
 // ---------------------------------------------------------------------
 function checkConflictLayers(GIG) {
     var baseAxes = [
-        { key: 'genre', label: '玩法类型', minPicks: 1, maxPicks: 2, target: 1, defaultOn: true, color: 'purple', groups: [] },
+        { key: 'mechanic', label: '机制', minPicks: 1, maxPicks: 2, target: 1, defaultOn: true, color: 'purple', groups: [] },
         { key: 'tone', label: '叙事基调', minPicks: 1, maxPicks: 1, target: 1, defaultOn: true, color: 'red', groups: [] }
     ];
     var engine = GIG.engine;
@@ -363,14 +351,13 @@ function checkConflictLayers(GIG) {
     function fake(name, tags, extra) {
         var item = {
             name: name, tags: tags, requires: [], bans: [],
-            pace: ['中'], tone: ['严肃'], combat: ['非战斗'], space: ['平面2D'], scale: ['微观个体']
         };
         Object.keys(extra || {}).forEach(function (k) { item[k] = extra[k]; });
         return item;
     }
 
     var exclusionSel = {
-        genre: [fake('单人样例', ['solo'])],
+        mechanic: [fake('单人样例', ['solo'])],
         players: [fake('同屏样例', ['local'])]
     };
     var exclusionHits = engine.checkConflicts(exclusionSel, { axes: baseAxes, exclusions: GIG.tagExclusions })
@@ -378,7 +365,7 @@ function checkConflictLayers(GIG) {
     if (exclusionHits.length === 0) fail('互斥表求交未检出 solo 与 local 同时出现');
 
     var bansSel = {
-        genre: [fake('禁令样例', ['epic'], { bans: ['grim'] })],
+        mechanic: [fake('禁令样例', ['epic'], { bans: ['grim'] })],
         tone: [fake('冷峻样例', ['grim'])]
     };
     if (engine.checkConflicts(bansSel, { axes: baseAxes, exclusions: GIG.tagExclusions })
@@ -387,7 +374,7 @@ function checkConflictLayers(GIG) {
     }
 
     var requiresSel = {
-        genre: [fake('依赖样例', ['epic'], { requires: ['twitch'] })],
+        mechanic: [fake('依赖样例', ['epic'], { requires: ['twitch'] })],
         tone: [fake('基调样例', ['grim'])]
     };
     if (engine.checkConflicts(requiresSel, { axes: baseAxes, exclusions: GIG.tagExclusions })
@@ -396,7 +383,7 @@ function checkConflictLayers(GIG) {
     }
 
     var groupSel = {
-        genre: [
+        mechanic: [
             fake('同组甲一', ['epic'], { group: 'action' }),
             fake('同组乙二', ['epic'], { group: 'action' })
         ]
@@ -407,54 +394,24 @@ function checkConflictLayers(GIG) {
     }
 }
 
-// combat 硬兼容自测：与主类型 combat 无交集的候选必须在预过滤阶段被剔除
-function checkCombatFilter(GIG, rand) {
-    var engine = GIG.engine;
-    var axes = [
-        { key: 'genre', label: '玩法类型', minPicks: 1, maxPicks: 1, target: 1, defaultOn: true, color: 'purple', groups: [] },
-        { key: 'loop', label: '循环与节奏结构', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'cyan', groups: [] }
-    ];
-    function item(name, combat) {
-        return {
-            name: name, tags: ['epic'], requires: [], bans: [],
-            pace: ['中'], tone: ['严肃'], combat: combat, space: ['平面2D'], scale: ['微观个体']
-        };
-    }
-    var data = {
-        genre: [item('战斗样例', ['战斗'])],
-        loop: [item('经营循环', ['非战斗']), item('战斗循环', ['战斗', '策略'])]
-    };
-    var rejected = 0;
-    var wrong = 0;
-    for (var i = 0; i < 200; i++) {
-        var result = engine.generate({ axes: axes, data: data, exclusions: GIG.tagExclusions, rand: rand });
-        if (!result || !result.trace.ok) wrong++;
-        rejected += result.trace.combatMismatchFiltered;
-        if (result.sel.loop[0].name !== '战斗循环') wrong++;
-    }
-    if (wrong > 0) fail('combat 硬兼容自测有 ' + wrong + ' 次抽到 combat 无交集的词条');
-    if (rejected === 0) fail('combat 硬兼容自测没有剔除任何候选，硬兼容没有生效');
-    return rejected;
-}
 
 // 约束传播与兜底修复自测：小词库里造冲突，确认过滤生效、残留为零
 function checkFilterAndRepair(GIG, rand) {
     var engine = GIG.engine;
     var axes = [
-        { key: 'genre', label: '玩法类型', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'purple', groups: [] },
+        { key: 'mechanic', label: '机制', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'purple', groups: [] },
         { key: 'players', label: '玩家构成', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'red', groups: [] }
     ];
     function item(name, tag, extra) {
         var entry = {
             name: name, tags: [tag], requires: [], bans: [],
-            pace: ['中'], tone: ['严肃'], combat: ['非战斗'], space: ['平面2D'], scale: ['微观个体']
         };
         Object.keys(extra || {}).forEach(function (k) { entry[k] = extra[k]; });
         return entry;
     }
     // 互斥过滤场景：随机抽到 solo 后再抽 local 会被过滤掉
     var data = {
-        genre: [item('单人样例', 'solo'), item('史诗样例', 'epic')],
+        mechanic: [item('单人样例', 'solo'), item('史诗样例', 'epic')],
         players: [item('同屏样例', 'local'), item('史诗玩家', 'epic')]
     };
     var prevented = 0;
@@ -464,7 +421,7 @@ function checkFilterAndRepair(GIG, rand) {
         var result = engine.generate({ axes: axes, data: data, exclusions: GIG.tagExclusions, rand: rand });
         if (!result || !result.trace.ok) failed++;
         prevented += result.trace.preventedByFilter;
-        repaired += result.trace.repairedAfterDraw;
+        repaired += result.trace.fixes.length;
     }
     if (failed > 0) fail('互斥过滤自测有 ' + failed + ' 次生成残留冲突');
     if (prevented === 0) fail('互斥过滤自测没有剔除任何候选，过滤没有生效');
@@ -475,19 +432,18 @@ function checkFilterAndRepair(GIG, rand) {
 function checkRequiresRepair(GIG, rand) {
     var engine = GIG.engine;
     var axes = [
-        { key: 'genre', label: '玩法类型', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'purple', groups: [] },
+        { key: 'mechanic', label: '机制', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'purple', groups: [] },
         { key: 'tone', label: '叙事基调', minPicks: 1, maxPicks: 1, target: 1, defaultOn: true, color: 'red', groups: [] }
     ];
     function item(name, tag, extra) {
         var entry = {
             name: name, tags: [tag], requires: [], bans: [],
-            pace: ['中'], tone: ['严肃'], combat: ['非战斗'], space: ['平面2D'], scale: ['微观个体']
         };
         Object.keys(extra || {}).forEach(function (k) { entry[k] = extra[k]; });
         return entry;
     }
     var data = {
-        genre: [item('依赖样例', 'epic', { requires: ['twitch'] }), item('平实样例', 'epic')],
+        mechanic: [item('依赖样例', 'epic', { requires: ['twitch'] }), item('平实样例', 'epic')],
         tone: [item('基调样例', 'epic')]
     };
     var repaired = 0;
@@ -495,7 +451,7 @@ function checkRequiresRepair(GIG, rand) {
     for (var i = 0; i < 1000; i++) {
         var result = engine.generate({ axes: axes, data: data, exclusions: GIG.tagExclusions, rand: rand });
         if (!result || !result.trace.ok) failed++;
-        repaired += result.trace.repairedAfterDraw;
+        repaired += result.trace.fixes.length;
     }
     if (failed > 0) fail('依赖修复自测有 ' + failed + ' 次生成残留冲突');
     if (repaired === 0) fail('依赖修复自测没有触发终局修复，兜底路径未验证');
@@ -519,16 +475,11 @@ function runGenerations(GIG, data) {
     var enabled = new Set(axes.map(function (axis) { return axis.key; }));
     var residual = 0;
     var exceptions = 0;
-    var interlockModes = {};
     var picksTotal = 0;
-    var multiGenre = 0;
     var sample = null;
     var preventedSum = 0, preventedMax = 0, preventedBuckets = [0, 0, 0, 0, 0];
-    var combatSum = 0, combatMax = 0;
-    var spaceSum = 0, spaceMax = 0;
     var repairedSum = 0, repairedMax = 0, repairedNonZero = 0, repairedBuckets = [0, 0, 0, 0, 0];
     var degradedTotal = 0;
-    var relaxedSum = 0, relaxedMax = 0;
 
     for (var i = 0; i < RUNS; i++) {
         var result;
@@ -556,32 +507,20 @@ function runGenerations(GIG, data) {
         var tr = result.trace;
         preventedSum += tr.preventedByFilter;
         if (tr.preventedByFilter > preventedMax) preventedMax = tr.preventedByFilter;
-        combatSum += tr.combatMismatchFiltered;
-        if (tr.combatMismatchFiltered > combatMax) combatMax = tr.combatMismatchFiltered;
-        spaceSum += tr.spaceMismatchFiltered;
-        if (tr.spaceMismatchFiltered > spaceMax) spaceMax = tr.spaceMismatchFiltered;
         if (tr.preventedByFilter === 0) preventedBuckets[0]++;
         else if (tr.preventedByFilter <= 5) preventedBuckets[1]++;
         else if (tr.preventedByFilter <= 20) preventedBuckets[2]++;
         else if (tr.preventedByFilter <= 50) preventedBuckets[3]++;
         else preventedBuckets[4]++;
-        repairedSum += tr.repairedAfterDraw;
-        if (tr.repairedAfterDraw > repairedMax) repairedMax = tr.repairedAfterDraw;
-        if (tr.repairedAfterDraw > 0) repairedNonZero++;
-        if (tr.repairedAfterDraw === 0) repairedBuckets[0]++;
-        else if (tr.repairedAfterDraw === 1) repairedBuckets[1]++;
-        else if (tr.repairedAfterDraw <= 3) repairedBuckets[2]++;
-        else if (tr.repairedAfterDraw <= 10) repairedBuckets[3]++;
+        repairedSum += tr.fixes.length;
+        if (tr.fixes.length > repairedMax) repairedMax = tr.fixes.length;
+        if (tr.fixes.length > 0) repairedNonZero++;
+        if (tr.fixes.length === 0) repairedBuckets[0]++;
+        else if (tr.fixes.length === 1) repairedBuckets[1]++;
+        else if (tr.fixes.length <= 3) repairedBuckets[2]++;
+        else if (tr.fixes.length <= 10) repairedBuckets[3]++;
         else repairedBuckets[4]++;
         degradedTotal += tr.degradedPicks;
-        var relaxed = typeof tr.relaxedHardCompat === 'number' ? tr.relaxedHardCompat : 0;
-        relaxedSum += relaxed;
-        if (relaxed > relaxedMax) relaxedMax = relaxed;
-        if ((result.sel.genre || []).length > 1) multiGenre++;
-        // trace.interlock 现在恒为 null：咬合统计保留但不报错，没有数据时分布不打印
-        if (result.trace.interlock) {
-            interlockModes[result.trace.interlock.mode] = (interlockModes[result.trace.interlock.mode] || 0) + 1;
-        }
         Object.keys(result.sel).forEach(function (key) {
             (result.sel[key] || []).forEach(function (item) {
                 if (counts[key] && counts[key][item.name] !== undefined) {
@@ -599,15 +538,10 @@ function runGenerations(GIG, data) {
         residual: residual,
         exceptions: exceptions,
         picksTotal: picksTotal,
-        multiGenre: multiGenre,
-        interlockModes: interlockModes,
         sample: sample,
         prevented: { sum: preventedSum, max: preventedMax, buckets: preventedBuckets },
-        combatFiltered: { sum: combatSum, max: combatMax },
-        spaceFiltered: { sum: spaceSum, max: spaceMax },
         repaired: { sum: repairedSum, max: repairedMax, nonZero: repairedNonZero, buckets: repairedBuckets },
         degradedTotal: degradedTotal,
-        relaxedHardCompat: { sum: relaxedSum, max: relaxedMax }
     };
 }
 
@@ -629,66 +563,27 @@ function printDistribution(GIG, stats) {
         line += zero.length ? '，零次词条：' + zero.join('、') : '，零次词条：无';
         console.log(line);
     });
-    console.log('  双玩法类型生成 ' + stats.multiGenre + ' 次');
     var p = stats.prevented;
     var r = stats.repaired;
     console.log('  preventedByFilter：平均 ' + (p.sum / RUNS).toFixed(2) + '，最大 ' + p.max
         + '，分布 0:' + p.buckets[0] + ' 1-5:' + p.buckets[1] + ' 6-20:' + p.buckets[2]
         + ' 21-50:' + p.buckets[3] + ' >50:' + p.buckets[4]);
-    console.log('  combatMismatchFiltered：平均 ' + (stats.combatFiltered.sum / RUNS).toFixed(2)
-        + '，最大 ' + stats.combatFiltered.max + '，累计 ' + stats.combatFiltered.sum);
-    console.log('  spaceMismatchFiltered：平均 ' + (stats.spaceFiltered.sum / RUNS).toFixed(2)
-        + '，最大 ' + stats.spaceFiltered.max + '，累计 ' + stats.spaceFiltered.sum);
-    console.log('  repairedAfterDraw：平均 ' + (r.sum / RUNS).toFixed(3) + '，最大 ' + r.max
+    console.log('  终局修复（fixes 条数）：平均 ' + (r.sum / RUNS).toFixed(3) + '，最大 ' + r.max
         + '，非零 ' + r.nonZero + ' 次，分布 0:' + r.buckets[0] + ' 1:' + r.buckets[1]
         + ' 2-3:' + r.buckets[2] + ' 4-10:' + r.buckets[3] + ' >10:' + r.buckets[4]);
     console.log('  退化抽取（过滤后候选为空）：' + stats.degradedTotal + ' 次');
-    var rh = stats.relaxedHardCompat || { sum: 0, max: 0 };
-    console.log('  放松硬兼容（退化时候选里没有通过 combat 与 space 硬兼容的）：平均 '
-        + (rh.sum / RUNS).toFixed(3) + '，最大 ' + rh.max + '，累计 ' + rh.sum);
-    var modes = Object.keys(stats.interlockModes);
-    if (modes.length) {
-        console.log('  混搭咬合方式分布：' + modes.map(function (m) {
-            return m + ' ' + stats.interlockModes[m];
-        }).join('，'));
-    }
 }
-
-// 结构轴小节逐条核对：真实词库里每条词条各编译一次提示词，样例模式只用抽中那条
-function checkSectionPool(GIG, stats, axisKey, sectionLabel) {
-    var pool = (GIG.data && Array.isArray(GIG.data[axisKey]) && GIG.data[axisKey].length)
-        ? GIG.data[axisKey]
-        : (stats.sample.sel[axisKey] || []);
-    pool.forEach(function (item) {
-        var sel = {};
-        Object.keys(stats.sample.sel).forEach(function (key) { sel[key] = stats.sample.sel[key]; });
-        sel[axisKey] = [item];
-        var doc = GIG.prompt.compile(sel, { interlock: stats.sample.trace.interlock });
-        var line = '### ' + sectionLabel + '：' + item.name;
-        var ch2 = doc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
-        if (ch2.indexOf(line) === -1) {
-            fail('提示词第二章缺少' + sectionLabel + '小节：' + item.name);
-            return;
-        }
-        var body = (ch2.split(line)[1] || '').split('\n### ')[0];
-        if (body.indexOf(item.desc) === -1) {
-            fail('提示词第二章' + sectionLabel + '小节内容与词条不一致：' + item.name);
-        }
-    });
-}
-
 // ---------------------------------------------------------------------
-// 提示词：第一章主张层与条目区两段，第二章各轴小节
-// ---------------------------------------------------------------------
+// 要素清单：标题、一句主张、每轴一行、每词条一句说明、结尾说明句
 // 固定文本与 app/prompt.js 的实现逐字对齐，任何一侧改动都要同步另一侧
-var RISK_STATEMENT = '以上要素由独立抽取得出。实现时若两处要求互斥，删去冲突方，不要为保住任何一条而改动其余。';
+// ---------------------------------------------------------------------
+var LIST_TITLE = '# 要素清单';
+var LIST_TAIL = '这份清单只是一份灵感，不是定稿。任何一条都可以替换或删掉；也可以把它交给大模型，说明你想往哪个方向改，让它接着往下改。要素之间若有冲突，按你的想法取舍。';
 var CLAIM_AXES = ['control', 'era', 'time', 'spaceform', 'goal'];
-// 第一章条目区的首行前缀：主张层截到最早出现的这一行之前
-var ENTRY_MARKERS = ['- **故事钩子**：', '- **时代与场景**：', '- **题材**：', '- **目标平台**：', '- **体量定位**：'];
-// 整份设计书里不许出现的字样，含书名号与一切成品参照痕迹。三个含「参照」的词按片段拼接，
+// 整份清单里不许出现的字样：章节小标题、书名号、成品玩法类型词与成品参照痕迹。三个含「参照」的词按片段拼接，
 // 避免本文件自身被验收的 grep 命中
 var REF_WORD = '参照';
-var FORBIDDEN_TEXTS = ['《', '原型' + REF_WORD, '市面' + REF_WORD, '这是什么', '副类型提供什么', '市场' + REF_WORD, REF_WORD + '之间', '这一节是对照', '这一层的名称只用于对照'];
+var FORBIDDEN_TEXTS = ['## ', '《', '玩法类型', '原型' + REF_WORD, '市面' + REF_WORD, '这是什么', '副类型提供什么', '市场' + REF_WORD, REF_WORD + '之间', '这一节是对照', '这一层的名称只用于对照'];
 
 // 全部轴启用的生成：默认启用的那套少了 business 与 players，结构校验要的是全量现场
 function generateAllAxes(GIG, data, rand) {
@@ -712,134 +607,93 @@ function generateAllAxesOnce(GIG, data, seed) {
     return null;
 }
 
-// 第一章正文：去掉章标题，截到第二章标题之前
-function chapterOneBody(doc, GIG) {
-    var afterFirst = doc.split(GIG.prompt.CHAPTER_TITLES[0])[1] || '';
-    return afterFirst.split(GIG.prompt.CHAPTER_TITLES[1])[0] || '';
+// 词条说明行文本：plain 原样；缺 plain 时取 desc 第一句并补句号；书名号剔除
+function explainText(item) {
+    var plain = item && item.plain;
+    if (plain) return String(plain).replace(/[《》]/g, '');
+    var head = String((item && item.desc) || '').trim().split(/[。，]/)[0];
+    return head ? (head + '。').replace(/[《》]/g, '') : '';
 }
 
-// 两段切分：条目区首行之前是主张层，固定风险声明本身逐字核
-function splitTwoLayers(ch1) {
-    var riskAt = ch1.indexOf(RISK_STATEMENT);
-    if (riskAt === -1) return null;
-    var head = ch1.slice(0, riskAt);
-    var entryAt = -1;
-    ENTRY_MARKERS.forEach(function (mark) {
-        var at = head.indexOf(mark);
-        if (at !== -1 && (entryAt === -1 || at < entryAt)) entryAt = at;
-    });
-    return {
-        claim: entryAt === -1 ? head : head.slice(0, entryAt),
-        entries: entryAt === -1 ? '' : head.slice(entryAt),
-        risk: RISK_STATEMENT
-    };
-}
-
-// 主张层：抽中的五条轴名称必须都在场，任何一条 genre 词条名称都不许出现
-function checkClaimLayer(sel, claim, genreNames, where) {
+// 主张句：抽中的五条轴名称必须都在场
+function checkClaimLayer(sel, claim, where) {
     CLAIM_AXES.forEach(function (key) {
         var item = (sel[key] || [])[0];
         if (!item) {
-            fail(where + '缺少 ' + key + ' 轴，无法校验主张层');
+            fail(where + '缺少 ' + key + ' 轴，无法校验主张句');
             return;
         }
-        if (claim.indexOf(item.name) === -1) fail(where + '主张层缺少 ' + key + ' 轴名称：' + item.name);
-    });
-    genreNames.forEach(function (name) {
-        if (claim.indexOf(name) !== -1) fail(where + '主张层出现了 genre 词条名称：' + name);
+        if (claim.indexOf(item.name) === -1) fail(where + '主张句缺少 ' + key + ' 轴名称：' + item.name);
     });
 }
 
-// 整份文档里不许出现书名号与任何成品参照字样
+// 整份清单里不许出现章节小标题、书名号与任何成品参照字样
 function checkPromptText(doc, where) {
     FORBIDDEN_TEXTS.forEach(function (text) {
         if (doc.indexOf(text) !== -1) fail(where + '出现禁用字样：' + text);
     });
 }
 
+// 一份清单的七条：标题、主张句名称、每轴一行、行内全部词条名、每词条说明行、结尾说明句、禁用字样
+function checkListDoc(GIG, sel, doc, where) {
+    if (doc.indexOf(LIST_TITLE) !== 0) {
+        fail(where + '开头不是「' + LIST_TITLE + '」，实际开头：' + JSON.stringify(doc.slice(0, 24)));
+    }
+    var claimLine = doc.split('\n\n')[1] || '';
+    checkClaimLayer(sel, claimLine, where);
+    GIG.axes.forEach(function (axis) {
+        var picks = sel[axis.key] || [];
+        if (!picks.length) return;
+        var prefix = '· ' + axis.label + '：';
+        var line = null;
+        doc.split('\n').forEach(function (row) {
+            if (line === null && row.indexOf(prefix) === 0) line = row;
+        });
+        if (line === null) {
+            fail(where + '缺少轴行：' + prefix);
+            return;
+        }
+        picks.forEach(function (item) {
+            if (line.indexOf(item.name) === -1) fail(where + '轴行缺少词条名：' + prefix + item.name);
+            var text = explainText(item);
+            if (!text) {
+                fail(where + '词条没有可核对的说明文本：' + item.name);
+                return;
+            }
+            if (doc.indexOf('    ' + text) === -1) fail(where + '缺少词条说明行：' + item.name);
+        });
+    });
+    if (doc.indexOf(LIST_TAIL) === -1) fail(where + '缺少结尾说明句，或与原文不一致');
+    checkPromptText(doc, where);
+}
 
 function checkPrompt(GIG, stats, data) {
     if (!stats.sample) {
-        fail('没有可用的生成结果，无法校验提示词模板');
+        fail('没有可用的生成结果，无法校验要素清单模板');
         return null;
     }
     // 基础校验用全部轴启用的单次生成，不用默认启用那套轴
     var all = generateAllAxesOnce(GIG, data, 20261205);
     if (!all) {
-        fail('全部轴启用的单次生成不可用，无法校验提示词两层结构');
+        fail('全部轴启用的单次生成不可用，无法校验要素清单');
         return null;
     }
-    var doc = GIG.prompt.compile(all.sel, { interlock: all.trace.interlock });
-    GIG.prompt.CHAPTER_TITLES.forEach(function (title) {
-        if (doc.indexOf(title) === -1) fail('提示词缺少章节：' + title);
-    });
+    var doc = GIG.prompt.compile(all.sel, { axes: GIG.axes });
+    checkListDoc(GIG, all.sel, doc, '要素清单');
 
-    var genreNames = (data.genre || []).map(function (item) { return item.name; });
-    checkPromptText(doc, '提示词');
-    var sampleGenres = (stats.sample.sel && stats.sample.sel.genre) || [];
-    if (sampleGenres.length !== 1) fail('genre 抽取条数必须恒为 1，样例生成抽中 ' + sampleGenres.length + ' 条');
-    var allGenres = all.sel.genre || [];
-    if (allGenres.length !== 1) fail('genre 抽取条数必须恒为 1，全轴单次生成抽中 ' + allGenres.length + ' 条');
-    var ch1 = chapterOneBody(doc, GIG);
-    var layers = splitTwoLayers(ch1);
-    if (!layers) {
-        fail('提示词第一章缺少固定风险声明，或与原文不一致');
-    } else {
-        if (!layers.entries) fail('提示词第一章缺少条目区，找不到「- **故事钩子**：」等条目行');
-        checkClaimLayer(all.sel, layers.claim, genreNames, '提示词第一章');
-    }
-
-    // 真实词库再跑 200 次全轴生成复核主张层两条，避免只对单个样例成立
+    // 真实词库再跑 200 次全轴生成复核同样这七条，避免只对单个样例成立
     if (!STUB) {
         var rand = mulberry32(20261206);
         for (var i = 0; i < 200; i++) {
             var run = generateAllAxes(GIG, data, rand);
             if (!run || !run.sel || !run.trace || !run.trace.ok) {
-                fail('第 ' + (i + 1) + ' 次全轴生成不可用，无法复核主张层');
+                fail('第 ' + (i + 1) + ' 次全轴生成不可用，无法复核要素清单');
                 continue;
             }
-            var runGenres = run.sel.genre || [];
-            if (runGenres.length !== 1) fail('第 ' + (i + 1) + ' 次全轴生成 genre 抽取条数不是 1：' + runGenres.length);
-            var runDoc = GIG.prompt.compile(run.sel, { interlock: run.trace.interlock });
-            checkPromptText(runDoc, '第 ' + (i + 1) + ' 次全轴生成的提示词');
-            var runLayers = splitTwoLayers(chapterOneBody(runDoc, GIG));
-            if (!runLayers) {
-                fail('第 ' + (i + 1) + ' 次全轴生成的提示词第一章缺少固定风险声明');
-                continue;
-            }
-            checkClaimLayer(run.sel, runLayers.claim, genreNames, '第 ' + (i + 1) + ' 次全轴生成');
+            var runDoc = GIG.prompt.compile(run.sel, { axes: GIG.axes });
+            checkListDoc(GIG, run.sel, runDoc, '第 ' + (i + 1) + ' 次全轴生成的要素清单');
         }
     }
-
-    // 操控粒度小节逐条核对：真实词库里十六条各编译一次提示词，样例模式只用抽中那条
-    var controlPool = (GIG.data && Array.isArray(GIG.data.control) && GIG.data.control.length)
-        ? GIG.data.control
-        : (stats.sample.sel.control || []);
-    controlPool.forEach(function (controlItem) {
-        var sel = {};
-        Object.keys(stats.sample.sel).forEach(function (key) { sel[key] = stats.sample.sel[key]; });
-        sel.control = [controlItem];
-        var controlDoc = GIG.prompt.compile(sel, { interlock: stats.sample.trace.interlock });
-        var controlLine = '### 操控粒度：' + controlItem.name;
-        var ch2 = controlDoc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
-        if (ch2.indexOf(controlLine) === -1) {
-            fail('提示词第二章缺少操控粒度小节：' + controlItem.name);
-            return;
-        }
-        var body = (ch2.split(controlLine)[1] || '').split('\n### ')[0];
-        if (body.indexOf(controlItem.desc) === -1) {
-            fail('提示词第二章操控粒度小节内容与词条不一致：' + controlItem.name);
-        }
-    });
-    checkSectionPool(GIG, stats, 'time', '时间结构');
-    checkSectionPool(GIG, stats, 'spaceform', '空间形态');
-    if (doc.indexOf('秒级循环') === -1) fail('提示词第二章缺少秒级循环');
-    if (doc.indexOf('分钟级循环') === -1) fail('提示词第二章缺少分钟级循环');
-    if (doc.indexOf('小时级循环') === -1) fail('提示词第二章缺少小时级循环');
-    if (all.sel.limit && doc.indexOf('必须绕开的限制') === -1) fail('提示词第五章缺少必须绕开的限制');
-    if (doc.indexOf('- [ ]') === -1) fail('提示词第六章缺少可勾选验收标准');
-    var criteria = doc.split('- [ ]').length - 1;
-    if (criteria < 3) fail('提示词第六章验收标准少于三条，实际 ' + criteria);
     return doc;
 }
 
@@ -893,8 +747,6 @@ function main() {
     console.log('互斥过滤自测：500 次生成，剔除候选 ' + filterStats.prevented + ' 个，终局修复 ' + filterStats.repaired + ' 次');
     var requiresRepaired = checkRequiresRepair(GIG, mulberry32(41));
     console.log('依赖兜底自测：1000 次生成，触发终局修复 ' + requiresRepaired + ' 次');
-    var combatRejected = checkCombatFilter(GIG, mulberry32(51));
-    console.log('combat 硬兼容自测：200 次生成，剔除候选 ' + combatRejected + ' 个');
 
     var stats = runGenerations(GIG, data);
     console.log('生成完成：' + RUNS + ' 次，残留冲突 ' + stats.residual + ' 次，抛异常 ' + stats.exceptions + ' 次，抽中词条 ' + stats.picksTotal + ' 条次');
@@ -902,7 +754,7 @@ function main() {
 
     var doc = checkPrompt(GIG, stats, data);
     if (doc) {
-        console.log('提示词字数：' + doc.length + '，章节数：' + GIG.prompt.CHAPTER_TITLES.length);
+        console.log('要素清单字数：' + doc.length);
     }
 
     if (warnings.length) {

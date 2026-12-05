@@ -1,4 +1,5 @@
-// 抽取引擎：亲和度加权抽取、多抽、三类冲突检查、锁感知修复、主副混搭。
+// 抽取引擎：等权抽取、多抽、冲突检查、锁感知修复、退化记账。
+// 各轴独立抽取，轴之间不做加权、不做硬兼容过滤；只保留标记互斥、词条自带的 bans 与 requires。
 // 契约见 docs/schema.md。挂 window.GIG.engine。
 window.GIG = window.GIG || {};
 
@@ -11,51 +12,8 @@ window.GIG = window.GIG || {};
     // ---------------------------------------------------------------------
     // 基础工具
     // ---------------------------------------------------------------------
-    function overlapCount(a, b) {
-        if (!Array.isArray(a) || !Array.isArray(b)) return 0;
-        var n = 0;
-        for (var i = 0; i < a.length; i++) {
-            if (b.indexOf(a[i]) !== -1) n++;
-        }
-        return n;
-    }
-
-    // 单锚点五维属性亲和度，0 到 100
-    function affinity(anchor, item) {
-        if (!anchor || !item) return 50;
-        var score = 0;
-        if (overlapCount(anchor.pace, item.pace) > 0) score += 20;
-        if (overlapCount(anchor.tone, item.tone) > 0) score += 20;
-        if (overlapCount(anchor.combat, item.combat) > 0) score += 25;
-        if (overlapCount(anchor.space, item.space) > 0) score += 20;
-        if (overlapCount(anchor.scale, item.scale) > 0) score += 15;
-        return score;
-    }
-
-    // 多参考锚点加权亲和度
-    function crossAffinity(refs, item) {
-        if (!refs || refs.length === 0) return 50;
-        var totalWeight = 0;
-        var weightedSum = 0;
-        refs.forEach(function (ref) {
-            if (!ref || !ref.obj) return;
-            var w = typeof ref.weight === 'number' ? ref.weight : 1;
-            weightedSum += affinity(ref.obj, item) * w;
-            totalWeight += w;
-        });
-        if (totalWeight === 0) return 50;
-        return Math.round(weightedSum / totalWeight);
-    }
-
-    // 权重分档，沿用旧实现
-    function affinityWeight(aff) {
-        if (aff >= 80) return 18;
-        if (aff >= 60) return 9;
-        if (aff >= 40) return 3;
-        return 0.35;
-    }
-
-    function pickWeighted(pool, refs, excludeNames, rand, weightFactor) {
+    // 等权抽取：候选默认权重相同，weightFactor 只在结构依赖与补供给上微调
+    function pickWeighted(pool, excludeNames, rand, weightFactor) {
         if (!Array.isArray(pool) || pool.length === 0) return null;
         var excluded = excludeNames || [];
         var available = pool.filter(function (item) {
@@ -64,7 +22,7 @@ window.GIG = window.GIG || {};
         if (available.length === 0) return null;
 
         var weights = available.map(function (item) {
-            var w = affinityWeight(crossAffinity(refs, item));
+            var w = 1;
             if (typeof weightFactor === 'function') {
                 w *= weightFactor(item);
                 if (w <= 0) w = 0.0001;
@@ -80,79 +38,13 @@ window.GIG = window.GIG || {};
         return available[available.length - 1];
     }
 
-    // ---------------------------------------------------------------------
-    // 交叉参考组：每条轴依赖哪几条轴，以及用户锁定的轴追加进参考组
-    // ---------------------------------------------------------------------
-    var REF_TABLE = {
-        // time 与 spaceform 是结构轴，不参照任何成品轴，独立抽取；
-        // 显式声明空数组，表示不回退到 genre，见 getCrossRefs。
-        time:      [],
-        spaceform: [],
-        genre:    [{ key: 'mechanic', weight: 0.4 }, { key: 'loop', weight: 0.3 }, { key: 'level', weight: 0.3 }],
-        mechanic: [{ key: 'genre', weight: 0.55 }, { key: 'goal', weight: 0.25 }, { key: 'level', weight: 0.2 }],
-        loop:     [{ key: 'genre', weight: 0.6 }, { key: 'goal', weight: 0.4 }],
-        goal:     [{ key: 'genre', weight: 0.5 }, { key: 'loop', weight: 0.3 }, { key: 'level', weight: 0.2 }],
-        level:    [{ key: 'genre', weight: 0.5 }, { key: 'loop', weight: 0.3 }, { key: 'mechanic', weight: 0.2 }],
-        control:  [{ key: 'genre', weight: 0.6 }, { key: 'mechanic', weight: 0.4 }],
-        players:  [{ key: 'genre', weight: 0.6 }, { key: 'input', weight: 0.4 }],
-        era:      [{ key: 'genre', weight: 0.4 }, { key: 'tone', weight: 0.3 }, { key: 'subject', weight: 0.3 }],
-        subject:  [{ key: 'genre', weight: 0.4 }, { key: 'era', weight: 0.3 }, { key: 'tone', weight: 0.3 }],
-        hook:     [{ key: 'era', weight: 0.35 }, { key: 'subject', weight: 0.4 }, { key: 'tone', weight: 0.25 }],
-        cast:     [{ key: 'subject', weight: 0.4 }, { key: 'tone', weight: 0.3 }, { key: 'hook', weight: 0.3 }],
-        view:     [{ key: 'genre', weight: 0.6 }, { key: 'level', weight: 0.4 }],
-        tone:     [{ key: 'genre', weight: 0.35 }, { key: 'era', weight: 0.3 }, { key: 'subject', weight: 0.35 }],
-        art:      [{ key: 'genre', weight: 0.35 }, { key: 'view', weight: 0.3 }, { key: 'tone', weight: 0.35 }],
-        audio:    [{ key: 'genre', weight: 0.3 }, { key: 'tone', weight: 0.35 }, { key: 'art', weight: 0.35 }],
-        limit:    [{ key: 'genre', weight: 0.5 }, { key: 'scope', weight: 0.5 }],
-        platform: [{ key: 'genre', weight: 0.5 }, { key: 'view', weight: 0.5 }],
-        input:    [{ key: 'genre', weight: 0.4 }, { key: 'platform', weight: 0.6 }],
-        scope:    [{ key: 'genre', weight: 0.5 }, { key: 'limit', weight: 0.5 }],
-        business: [{ key: 'genre', weight: 0.5 }, { key: 'scope', weight: 0.5 }],
-        fun:      [{ key: 'genre', weight: 0.5 }, { key: 'mechanic', weight: 0.5 }],
-        audience: [{ key: 'genre', weight: 0.5 }, { key: 'tone', weight: 0.5 }]
-    };
-
+    // 抽取顺序。顺序只影响已用标记的传播方向，不影响各轴的独立性。
     var DRAW_ORDER = [
-        'genre', 'time', 'spaceform', 'subject', 'era', 'mechanic', 'hook', 'cast',
+        'time', 'spaceform', 'subject', 'era', 'mechanic', 'hook', 'cast',
         'loop', 'goal', 'level', 'control', 'players',
         'view', 'tone', 'art', 'audio',
         'limit', 'scope', 'platform', 'input', 'business', 'fun', 'audience'
     ];
-
-    function firstOf(value) {
-        if (Array.isArray(value)) return value[0] || null;
-        return value || null;
-    }
-
-    // 取某轴的参考锚点。锁定且已选中的轴一定进入参考组。
-    function getCrossRefs(key, sel, lockedKeys) {
-        var refs = [];
-        var used = {};
-        var declared = Object.prototype.hasOwnProperty.call(REF_TABLE, key);
-        var table = declared ? REF_TABLE[key] : [{ key: 'genre', weight: 1 }];
-        table.forEach(function (entry) {
-            if (entry.key === key) return;
-            var obj = firstOf(sel[entry.key]);
-            if (!obj) return;
-            refs.push({ obj: obj, weight: entry.weight });
-            used[entry.key] = true;
-        });
-        if (lockedKeys && lockedKeys.forEach) {
-            lockedKeys.forEach(function (lockedKey) {
-                if (lockedKey === key || used[lockedKey]) return;
-                var obj = firstOf(sel[lockedKey]);
-                if (!obj) return;
-                refs.push({ obj: obj, weight: 0.7 });
-                used[lockedKey] = true;
-            });
-        }
-        // 兜底回退到 genre 只给未显式声明的轴；显式声明为空数组的轴（结构轴）独立抽取
-        if (refs.length === 0 && !(declared && table.length === 0)) {
-            var g = firstOf(sel.genre);
-            if (g && key !== 'genre') refs.push({ obj: g, weight: 1 });
-        }
-        return refs;
-    }
 
     // ---------------------------------------------------------------------
     // 冲突检查。返回违规列表，空的即通过。
@@ -261,34 +153,6 @@ window.GIG = window.GIG || {};
     }
 
     // ---------------------------------------------------------------------
-    // 主副混搭
-    // ---------------------------------------------------------------------
-    function decideInterlock(primary, secondary) {
-        if (!primary || !secondary) return null;
-        var combat = overlapCount(primary.combat, secondary.combat) > 0;
-        var pace = overlapCount(primary.pace, secondary.pace) > 0;
-        if (combat) {
-            return {
-                mode: '机制嫁接',
-                rule: '两条类型共享 combat 属性',
-                detail: '把副类型的核心动作做成主类型内部的一个子系统：主类型的一局中插进一段副类型的操作段落，共用同一张地图与同一套胜负判定。'
-            };
-        }
-        if (pace) {
-            return {
-                mode: '结构嵌套',
-                rule: '两条类型共享 pace 属性',
-                detail: '把副类型的一局结构塞进主类型的一局之内，形成内外两层：外层用主类型的循环推进，内层用副类型的短局作为阶段目标。'
-            };
-        }
-        return {
-            mode: '主题重写',
-            rule: '两条类型不共享 combat 与 pace 属性',
-            detail: '用副类型的目标替换主类型的目标，主类型的操作手段不变：玩家仍按主类型的方式行动，但每局要达成的条件换成副类型的条件。'
-        };
-    }
-
-    // ---------------------------------------------------------------------
     // 约束传播：已用标记集合 + 候选预过滤，抽完再修复只作兜底
     // ---------------------------------------------------------------------
     // singleValue 族的族内两两互斥：同族取值描述同一件事，任何两个不同取值都不该同场
@@ -379,16 +243,12 @@ window.GIG = window.GIG || {};
     function usedTagsForRedraw(ctx, key, keepNames) {
         var used = {};
         ctx.usedBans = {};
-        ctx.usedCombat = {};
-        ctx.usedSpace = {};
         Object.keys(ctx.sel).forEach(function (axisKey) {
             (ctx.sel[axisKey] || []).forEach(function (item) {
                 if (!item) return;
                 if (axisKey === key && keepNames.indexOf(item.name) === -1) return;
                 mergeTags(used, item.tags);
                 mergeTags(ctx.usedBans, item.bans);
-                mergeTags(ctx.usedCombat, item.combat);
-                mergeTags(ctx.usedSpace, item.space);
             });
         });
         return used;
@@ -402,37 +262,9 @@ window.GIG = window.GIG || {};
         return false;
     }
 
-    function overlapOf(a, b) {
-        if (!Array.isArray(a) || !Array.isArray(b)) return false;
-        for (var i = 0; i < a.length; i++) {
-            if (b.indexOf(a[i]) !== -1) return true;
-        }
-        return false;
-    }
-
-    // combat 硬兼容：候选的 combat 与已选词条的 combat 并集必须有交集，任一侧为空视为通过
-    function combatMismatch(item, usedCombat) {
-        var mine = item && item.combat;
-        if (!Array.isArray(mine) || mine.length === 0) return false;
-        var usedKeys = Object.keys(usedCombat);
-        if (usedKeys.length === 0) return false;
-        return !overlapOf(mine, usedKeys);
-    }
-
-    // space 硬兼容：候选的 space 与已选词条的 space 并集必须有交集，任一侧为空视为通过
-    function spaceMismatch(item, usedSpace) {
-        var mine = item && item.space;
-        if (!Array.isArray(mine) || mine.length === 0) return false;
-        var usedKeys = Object.keys(usedSpace);
-        if (usedKeys.length === 0) return false;
-        return !overlapOf(mine, usedKeys);
-    }
-
-    function filterPool(pool, excludeNames, usedTags, usedBans, usedCombat, usedSpace, conflictMap) {
+    function filterPool(pool, excludeNames, usedTags, usedBans, conflictMap) {
         var ok = [];
         var prevented = 0;
-        var combatRejected = 0;
-        var spaceRejected = 0;
         for (var i = 0; i < pool.length; i++) {
             var item = pool[i];
             if (excludeNames.indexOf(item.name) !== -1) continue;
@@ -442,19 +274,9 @@ window.GIG = window.GIG || {};
                 prevented++;
                 continue;
             }
-            if (combatMismatch(item, usedCombat)) {
-                prevented++;
-                combatRejected++;
-                continue;
-            }
-            if (spaceMismatch(item, usedSpace)) {
-                prevented++;
-                spaceRejected++;
-                continue;
-            }
             ok.push(item);
         }
-        return { ok: ok, prevented: prevented, combatRejected: combatRejected, spaceRejected: spaceRejected };
+        return { ok: ok, prevented: prevented };
     }
 
     // 结构性依赖：本词条需要其他词条提供的标记，已满足的从待办里划掉
@@ -484,107 +306,13 @@ window.GIG = window.GIG || {};
     }
 
     // 抽一条：先按已用标记与已用排斥过滤，再优先满足结构依赖；
-    // 过滤后为空时退化到冲突最少的候选并记账
-    // 硬兼容锚点：动作层取机制第一条的 combat，空间层取空间形态的 space；锚点未同步时 combat 用已选并集
-    function combatAnchor(ctx) {
-        if (ctx.anchorCombat && Object.keys(ctx.anchorCombat).length > 0) return ctx.anchorCombat;
-        return ctx.usedCombat;
-    }
-
-    // 动作层的权威是机制，不是玩法类型：玩法类型是成品参照，名字与属性里写死了时间与空间，
-    // 拿它当 combat 锚点会把独立抽出的轴往回拽。所以锚点取已抽出 mechanic 第一条的 combat。
-    function syncAnchorCombat(ctx) {
-        var mechanic = ctx.sel.mechanic && ctx.sel.mechanic[0];
-        var anchor = {};
-        if (mechanic) mergeTags(anchor, mechanic.combat);
-        ctx.anchorCombat = anchor;
-    }
-
-    // 空间形态只约束动作与空间实体能做到什么，也就是机制、关卡、操控对象三条轴；
-    // 它不约束输入设备、乐趣来源与体量这些与空间无关的轴，所以只有这三条轴跟空间形态。
-    var SPACEFORM_ANCHOR_AXES = { mechanic: true, level: true, control: true };
-    // 重抽 spaceform 后按新空间锚点复核的三条轴，顺序固定：机制先，关卡与操控后。
-    // 这三条轴的空间锚点由空间形态提供，其余轴没有空间锚点，也不在复核范围。
-    var SPACEFORM_RECHECK_AXES = ['mechanic', 'level', 'control'];
-
-    function spaceAnchor(ctx) {
-        // 只有机制、关卡、操控三条轴受空间硬兼容过滤，锚点来自空间形态；
-        // 其余轴返回空对象即不过滤。玩法类型的 space 是成品参照的属性，不再当兜底锚点。
-        if (SPACEFORM_ANCHOR_AXES[ctx.currentAxisKey]
-            && ctx.anchorSpaceForm && Object.keys(ctx.anchorSpaceForm).length > 0) {
-            return ctx.anchorSpaceForm;
-        }
-        return {};
-    }
-
-    // 空间锚点只维护一份：anchorSpaceForm 取已选 spaceform 词条的 space，没抽出时置为空对象。
-    // 主类型的 space 锚点不再被任何地方读取，已随 spaceAnchor 的改动删掉。
-    function syncAnchorSpace(ctx) {
-        var spaceform = ctx.sel.spaceform && ctx.sel.spaceform[0];
-        ctx.anchorSpaceForm = {};
-        if (spaceform) mergeTags(ctx.anchorSpaceForm, spaceform.space);
-    }
-
-
-    // 重抽空间形态之后，把已经按旧空间锚点抽出的三条轴拉回一致。
-    // 顺序固定：机制先，关卡与操控后；每次重抽后立刻重同步空间锚点，后续轴才读得到新锚点。
-    // 机制轴的重抽只换头一条并保留其余，被保留的旧词条可能同样脱节，所以先剔掉脱节词条再重抽，
-    // 条数不足原数就按同一套过滤补抽；一条都不剩时整轴重画，核心机制与条数由 drawAxisBody 保证。
-    function reconcileSpaceformAxes(ctx) {
-        for (var i = 0; i < SPACEFORM_RECHECK_AXES.length; i++) {
-            var key = SPACEFORM_RECHECK_AXES[i];
-            if (!ctx.axisMap[key]) continue;
-            if (ctx.lockedKeys && ctx.lockedKeys.has && ctx.lockedKeys.has(key)) continue;
-            var picks = ctx.sel[key] || [];
-            var keep = picks.filter(function (item) { return !spaceMismatch(item, ctx.anchorSpaceForm); });
-            if (keep.length === picks.length) continue;
-            if (keep.length === 0) {
-                // 整轴重画前重建已用标记，与重抽其它轴的做法一致
-                ctx.sel[key] = [];
-                ctx.usedTags = usedTagsForRedraw(ctx, key, []);
-                ctx.sel[key] = drawAxis(ctx.axisMap[key], ctx) || [];
-            } else {
-                ctx.sel[key] = keep;
-                redrawAxis(key, ctx);
-                refillAxisCompat(key, ctx, picks.length);
-            }
-            syncAnchorSpace(ctx);
-        }
-    }
-
-    // 补抽到原条数，机制轴的第一条仍按核心机制优先，与顺序抽取一致
-    function refillAxisCompat(key, ctx, want) {
-        var axis = ctx.axisMap[key];
-        var pool = ctx.data[key] || [];
-        var target = Math.min(Math.max(1, axis.maxPicks || 1), Math.max(want, axis.minPicks || 1));
-        ctx.currentAxisKey = key;
-        while ((ctx.sel[key] || []).length < target) {
-            var picks = ctx.sel[key] || [];
-            var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
-            ctx.usedTags = usedTagsForRedraw(ctx, key, namesOf(picks));
-            var source = pool;
-            if (key === 'mechanic' && picks.length === 0) {
-                var cores = pool.filter(function (item) { return item.weight === 'core'; });
-                if (cores.length > 0) source = cores;
-            }
-            var next = chooseOne(source, refs, namesOf(picks), ctx);
-            if (!next) break;
-            ctx.sel[key] = picks.concat([next]);
-        }
-    }
-
-    // skipHardCompat 为真时跳过 combat 与 space 两条硬兼容：副类型混搭走参数，
-    // 结构轴（time、spaceform）走 ctx.skipHardCompat 开关，见 drawAxis 的包装。
-    function chooseOne(pool, refs, excludeNames, ctx, skipHardCompat) {
+    // 过滤后为空时退化到冲突最少的候选并记账。
+    // 候选之间等权，唯一的权重来源是结构依赖的软降权与补供给的加倍。
+    function chooseOne(pool, excludeNames, ctx) {
         if (!pool || pool.length === 0) return null;
         var excluded = excludeNames || [];
-        var skip = skipHardCompat === true || ctx.skipHardCompat === true;
-        var combatPool = skip ? {} : combatAnchor(ctx);
-        var spacePool = skip ? {} : spaceAnchor(ctx);
-        var filtered = filterPool(pool, excluded, ctx.usedTags, ctx.usedBans, combatPool, spacePool, ctx.conflictMap);
+        var filtered = filterPool(pool, excluded, ctx.usedTags, ctx.usedBans, ctx.conflictMap);
         ctx.counters.prevented += filtered.prevented;
-        ctx.counters.combatMismatch += filtered.combatRejected;
-        ctx.counters.spaceMismatch += filtered.spaceRejected;
         var pick = null;
         if (filtered.ok.length > 0) {
             // 结构依赖用软权重：依赖已满足的照常抽，缺依赖的降权但仍可能被抽到，
@@ -613,12 +341,11 @@ window.GIG = window.GIG || {};
                 }
                 return factorCache[item.name];
             };
-            pick = pickWeighted(filtered.ok, refs, [], ctx.rand, factor);
+            pick = pickWeighted(filtered.ok, [], ctx.rand, factor);
         } else {
+            // 退化：在整池里取与已用标记冲突对数最少的候选，等权抽取，并记一次退化
             var best = [];
             var bestN = Infinity;
-            var hardBest = [];
-            var hardBestN = Infinity;
             for (var i = 0; i < pool.length; i++) {
                 var item = pool[i];
                 if (excluded.indexOf(item.name) !== -1) continue;
@@ -629,30 +356,13 @@ window.GIG = window.GIG || {};
                 } else if (n === bestN) {
                     best.push(item);
                 }
-                // 硬兼容候选单独按冲突对数分档，冲突数只在硬兼容集合内部比较
-                if (!skip && !combatMismatch(item, combatPool) && !spaceMismatch(item, spacePool)) {
-                    if (n < hardBestN) {
-                        hardBestN = n;
-                        hardBest = [item];
-                    } else if (n === hardBestN) {
-                        hardBest.push(item);
-                    }
-                }
             }
-            // 两级：先取通过 combat 与 space 硬兼容的候选里冲突最少的；一条都不通过才退回全部最少冲突候选，
-            // 并记一次放松硬兼容。副类型混搭本来就跳过硬兼容，不进第一级。
-            var relaxed = !skip && hardBest.length === 0;
-            pick = pickWeighted(relaxed || skip ? best : hardBest, refs, [], ctx.rand);
-            if (pick) {
-                ctx.counters.degraded++;
-                if (relaxed) ctx.counters.relaxedHardCompat++;
-            }
+            pick = pickWeighted(best, [], ctx.rand);
+            if (pick) ctx.counters.degraded++;
         }
         if (pick) {
             mergeTags(ctx.usedTags, pick.tags);
             mergeTags(ctx.usedBans, pick.bans);
-            mergeTags(ctx.usedCombat, pick.combat);
-            mergeTags(ctx.usedSpace, pick.space);
             settleRequires(pick, ctx.usedTags, ctx.pending);
         }
         return pick;
@@ -670,26 +380,10 @@ window.GIG = window.GIG || {};
         return count;
     }
 
-    // time 与 spaceform 是结构维，不是动作维：用动作层的 combat 与 space 硬兼容筛它们，
-    // 拦掉的是「不般配」而非「不可能」。抽这两条轴时整体跳过硬兼容，抽完复位开关。
     function drawAxis(axis, ctx) {
-        var prevSkip = ctx.skipHardCompat;
-        if (axis.key === 'time' || axis.key === 'spaceform') ctx.skipHardCompat = true;
-        try {
-            return drawAxisBody(axis, ctx);
-        } finally {
-            ctx.skipHardCompat = prevSkip;
-        }
-    }
-
-    function drawAxisBody(axis, ctx) {
         var key = axis.key;
-        // 当前轴键供 spaceAnchor 按轴选空间锚点
-        ctx.currentAxisKey = key;
         var pool = ctx.data[key] || [];
-        var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
         if (pool.length === 0) return [];
-
 
         // 机制至少一条核心机制
         if (key === 'mechanic') {
@@ -697,10 +391,10 @@ window.GIG = window.GIG || {};
             if (n === 0) return [];
             var result = [];
             var corePool = pool.filter(function (item) { return item.weight === 'core'; });
-            var first = chooseOne(corePool.length > 0 ? corePool : pool, refs, [], ctx);
+            var first = chooseOne(corePool.length > 0 ? corePool : pool, [], ctx);
             if (first) result.push(first);
             for (var i = 1; i < n; i++) {
-                var next = chooseOne(pool, refs, namesOf(result), ctx);
+                var next = chooseOne(pool, namesOf(result), ctx);
                 if (!next) break;
                 result.push(next);
             }
@@ -710,7 +404,7 @@ window.GIG = window.GIG || {};
         var want = pickCount(axis, pool.length, ctx.rand);
         var picks = [];
         for (var j = 0; j < want; j++) {
-            var item = chooseOne(pool, refs, namesOf(picks), ctx);
+            var item = chooseOne(pool, namesOf(picks), ctx);
             if (!item) break;
             picks.push(item);
         }
@@ -718,32 +412,17 @@ window.GIG = window.GIG || {};
     }
 
     // 重抽某轴：先按当前选区重建已用标记，再走同一套过滤抽取
-    // 结构轴的重抽同样跳过硬兼容，理由见 drawAxis。
     function redrawAxis(key, ctx) {
-        var prevSkip = ctx.skipHardCompat;
-        if (key === 'time' || key === 'spaceform') ctx.skipHardCompat = true;
-        try {
-            redrawAxisBody(key, ctx);
-        } finally {
-            ctx.skipHardCompat = prevSkip;
-        }
-    }
-
-    function redrawAxisBody(key, ctx) {
-        // 当前轴键供 spaceAnchor 按轴选空间锚点
-        ctx.currentAxisKey = key;
         var axis = ctx.axisMap[key];
         if (!axis) return;
         var pool = ctx.data[key] || [];
         if (pool.length === 0) return;
         var old = ctx.sel[key] || [];
-        var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
-
 
         if (key === 'mechanic' && old.length > 0) {
             var keepPicks = old.slice(1);
             ctx.usedTags = usedTagsForRedraw(ctx, key, namesOf(keepPicks));
-            var newPick = chooseOne(pool, refs, namesOf(old), ctx);
+            var newPick = chooseOne(pool, namesOf(old), ctx);
             if (!newPick) return;
             var nextPicks = [newPick].concat(keepPicks);
             var hasCore = nextPicks.some(function (item) { return item.weight === 'core'; });
@@ -751,7 +430,7 @@ window.GIG = window.GIG || {};
                 var cores = pool.filter(function (item) {
                     return item.weight === 'core' && nextPicks.every(function (p) { return p.name !== item.name; });
                 });
-                var corePick = chooseOne(cores, refs, [], ctx);
+                var corePick = chooseOne(cores, [], ctx);
                 if (corePick) nextPicks[0] = corePick;
             }
             ctx.sel[key] = nextPicks;
@@ -763,8 +442,8 @@ window.GIG = window.GIG || {};
         var want = Math.max(1, old.length);
         var picks = [];
         for (var i = 0; i < want; i++) {
-            var item = chooseOne(pool, refs, oldNames.concat(namesOf(picks)), ctx);
-            if (!item) item = chooseOne(pool, refs, namesOf(picks), ctx);
+            var item = chooseOne(pool, oldNames.concat(namesOf(picks)), ctx);
+            if (!item) item = chooseOne(pool, namesOf(picks), ctx);
             if (!item) break;
             picks.push(item);
         }
@@ -773,37 +452,7 @@ window.GIG = window.GIG || {};
     }
 
     // ---------------------------------------------------------------------
-    // 亲和度统计
-    // ---------------------------------------------------------------------
-    function axisAffinity(key, ctx) {
-        var value = ctx.sel[key];
-        if (!value) return null;
-        var list = Array.isArray(value) ? value : [value];
-        if (list.length === 0) return null;
-        var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
-        var sum = 0;
-        list.forEach(function (item) { sum += crossAffinity(refs, item); });
-        return Math.round(sum / list.length);
-    }
-
-    function affinityMap(ctx) {
-        var out = {};
-        Object.keys(ctx.sel).forEach(function (key) {
-            var aff = axisAffinity(key, ctx);
-            if (aff !== null) out[key] = aff;
-        });
-        return out;
-    }
-
-    function avgAffinity(map) {
-        var keys = Object.keys(map);
-        if (keys.length === 0) return 0;
-        var sum = keys.reduce(function (s, k) { return s + map[k]; }, 0);
-        return Math.round(sum / keys.length);
-    }
-
-    // ---------------------------------------------------------------------
-    // 修复：取第一条违规，在涉及的轴里挑未锁定且亲和度最低的轴重抽
+    // 修复：取第一条违规，在涉及的轴里挑未锁定的第一条轴重抽
     // ---------------------------------------------------------------------
     function chooseTarget(violation, ctx) {
         var candidates = (violation.axes || []).filter(function (key) {
@@ -812,17 +461,7 @@ window.GIG = window.GIG || {};
                 (ctx.data[key] || []).length > 0;
         });
         if (candidates.length === 0) return null;
-        var best = null;
-        var bestAff = Infinity;
-        candidates.forEach(function (key) {
-            var aff = axisAffinity(key, ctx);
-            if (aff === null) aff = 50;
-            if (aff < bestAff) {
-                bestAff = aff;
-                best = key;
-            }
-        });
-        return best;
+        return candidates[0];
     }
 
     function describePicks(value) {
@@ -839,12 +478,9 @@ window.GIG = window.GIG || {};
             var target = chooseTarget(first, ctx);
             if (!target) break;
             var before = describePicks(ctx.sel[target]);
-            var beforeAff = axisAffinity(target, ctx);
             ctx.inRepair = true;
             redrawAxis(target, ctx);
             ctx.inRepair = false;
-            syncAnchorCombat(ctx);
-            syncAnchorSpace(ctx);
             var after = describePicks(ctx.sel[target]);
             if (after !== before) {
                 trace.fixes.push({
@@ -855,20 +491,11 @@ window.GIG = window.GIG || {};
                     target: target,
                     targetLabel: ctx.axisMap[target].label,
                     from: before,
-                    to: after,
-                    affinityBefore: beforeAff
+                    to: after
                 });
             }
-            if (first.kind === 'tag-exclusion') {
-                var pairKey = first.tags.slice().sort().join('×');
-                if (trace.exclusionHits.indexOf(pairKey) === -1) trace.exclusionHits.push(pairKey);
-            }
             rounds++;
-            trace.rounds = rounds;
-            ctx.counters.repaired = trace.fixes.length;
         }
-        trace.rounds = rounds;
-        trace.repairedAfterDraw = trace.fixes.length;
         return checkAll(ctx.sel, ctx);
     }
 
@@ -917,13 +544,8 @@ window.GIG = window.GIG || {};
             upcoming: upcoming,
             usedTags: {},
             usedBans: {},
-            usedCombat: {},
-            anchorCombat: {},
-            usedSpace: {},
-            anchorSpaceForm: {},
-            currentAxisKey: null,
             pending: {},
-            counters: { prevented: 0, combatMismatch: 0, spaceMismatch: 0, degraded: 0, relaxedHardCompat: 0, repaired: 0, degradedByAxis: {} },
+            counters: { prevented: 0, degraded: 0, degradedByAxis: {} },
             rand: opts.rand || Math.random,
             sel: {},
             trace: null
@@ -941,8 +563,6 @@ window.GIG = window.GIG || {};
             ctx.sel[key].forEach(function (item) {
                 mergeTags(ctx.usedTags, item && item.tags);
                 mergeTags(ctx.usedBans, item && item.bans);
-                mergeTags(ctx.usedCombat, item && item.combat);
-                mergeTags(ctx.usedSpace, item && item.space);
             });
         });
     }
@@ -969,49 +589,28 @@ window.GIG = window.GIG || {};
                 ctx.counters.degradedByAxis[key] = (ctx.counters.degradedByAxis[key] || 0) + degraded;
             }
             if (picks.length) ctx.sel[key] = picks;
-            // 空间形态落定后，空间锚点改由它的 space 属性决定
-            if (key === 'spaceform') syncAnchorSpace(ctx);
-            // 机制落定后 combat 锚点才有来源；机制之后的轴（循环、目标、关卡、操控等）都读它
-            if (key === 'mechanic') syncAnchorCombat(ctx);
         });
     }
 
     function attemptGenerate(opts, prevSel) {
         var ctx = buildContext(opts);
         var trace = {
-            fixes: [],
-            exclusionHits: [],
-            rounds: 0,
-            retries: 0,
-            preventedByFilter: 0,
-            combatMismatchFiltered: 0,
-            spaceMismatchFiltered: 0,
-            relaxedHardCompat: 0,
-            repairedAfterDraw: 0,
-            degradedPicks: 0,
             residual: [],
             ok: true,
-            interlock: null,
-            affinity: {},
-            avgAffinity: 0,
-            picks: {},
-            axes: ctx.order.slice()
+            fixes: [],
+            retries: 0,
+            degradedPicks: 0,
+            degradedByAxis: {},
+            preventedByFilter: 0,
+            picks: {}
         };
         copyLocked(ctx, prevSel);
-        syncAnchorCombat(ctx);
-        syncAnchorSpace(ctx);
         drawAll(ctx);
 
         trace.residual = runRepair(ctx, trace);
         trace.ok = trace.residual.length === 0;
 
-
-        trace.affinity = affinityMap(ctx);
-        trace.avgAffinity = avgAffinity(trace.affinity);
         trace.preventedByFilter = ctx.counters.prevented;
-        trace.combatMismatchFiltered = ctx.counters.combatMismatch;
-        trace.spaceMismatchFiltered = ctx.counters.spaceMismatch;
-        trace.relaxedHardCompat = ctx.counters.relaxedHardCompat;
         trace.degradedPicks = ctx.counters.degraded;
         trace.degradedByAxis = ctx.counters.degradedByAxis;
         Object.keys(ctx.sel).forEach(function (key) {
@@ -1064,31 +663,21 @@ window.GIG = window.GIG || {};
         if (!key || !ctx.axisMap[key]) return null;
         if (ctx.order.indexOf(key) === -1) return null;
         if (opts.lockedKeys && opts.lockedKeys.has && opts.lockedKeys.has(key)) return null;
-        // 锚点先于重抽同步：redrawAxis 里的 chooseOne 读已抽出的机制与空间形态，此时 ctx.sel 还是重抽前的选区。
-        // 重抽之后再同步会让这一次重抽按空锚点退化到全部已选的并集过滤。
-        syncAnchorCombat(ctx);
-        syncAnchorSpace(ctx);
         if (ctx.sel[key]) redrawAxis(key, ctx);
-        // 重抽的就是机制或空间形态时，锚点必须在这里换成新值，后面的修复流程才读得到
-        syncAnchorCombat(ctx);
-        syncAnchorSpace(ctx);
-        // 空间形态换了，按旧形态抽出的机制、关卡、操控要跟着复核；其余轴不受影响。
-        if (key === 'spaceform') reconcileSpaceformAxes(ctx);
 
         var trace = {
-            fixes: [], exclusionHits: [], rounds: 0, retries: 0,
-            preventedByFilter: 0, combatMismatchFiltered: 0, spaceMismatchFiltered: 0, relaxedHardCompat: 0, repairedAfterDraw: 0, degradedPicks: 0,
-            residual: [], ok: true, interlock: null, affinity: {}, avgAffinity: 0, picks: {},
-            axes: ctx.order.slice(), rerolled: key
+            residual: [],
+            ok: true,
+            fixes: [],
+            retries: 0,
+            degradedPicks: 0,
+            degradedByAxis: {},
+            preventedByFilter: 0,
+            picks: {}
         };
         trace.residual = runRepair(ctx, trace);
         trace.ok = trace.residual.length === 0;
-        trace.affinity = affinityMap(ctx);
-        trace.avgAffinity = avgAffinity(trace.affinity);
         trace.preventedByFilter = ctx.counters.prevented;
-        trace.combatMismatchFiltered = ctx.counters.combatMismatch;
-        trace.spaceMismatchFiltered = ctx.counters.spaceMismatch;
-        trace.relaxedHardCompat = ctx.counters.relaxedHardCompat;
         trace.degradedPicks = ctx.counters.degraded;
         trace.degradedByAxis = ctx.counters.degradedByAxis;
         Object.keys(ctx.sel).forEach(function (k) {
@@ -1102,12 +691,7 @@ window.GIG = window.GIG || {};
         MAX_REPAIR_ROUNDS: MAX_REPAIR_ROUNDS,
         MAX_OUTER_RETRIES: MAX_OUTER_RETRIES,
         DRAW_ORDER: DRAW_ORDER,
-        REF_TABLE: REF_TABLE,
-        affinity: affinity,
-        crossAffinity: crossAffinity,
-        getCrossRefs: getCrossRefs,
         pickWeighted: pickWeighted,
-        decideInterlock: decideInterlock,
         buildConflictMap: buildConflictMap,
         expandExclusions: expandExclusions,
         familyExclusionPairs: familyExclusionPairs,

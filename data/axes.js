@@ -8,31 +8,10 @@ window.GIG.data = window.GIG.data || {};
     var GIG = window.GIG;
 
     // ---------------------------------------------------------------------
-    // 二十四条轴。layer 取值 play / world / look / limit，界面按层折叠。
+    // 二十三条轴。layer 取值 play / world / look / limit，界面按层折叠。
     // minPicks / maxPicks 决定本轴一次抽几条；target 是本轴的目标词条数。
     // ---------------------------------------------------------------------
     var AXES = [
-        {
-            key: 'genre', label: '玩法类型', layer: 'play',
-            minPicks: 1, maxPicks: 1, target: 65, defaultOn: true, color: 'purple',
-            hint: '这款游戏的核心玩法类型是什么，只抽一条',
-            groups: [
-                { id: 'action', label: '动作与格斗' },
-                { id: 'shooter', label: '射击' },
-                { id: 'platformer', label: '平台跳跃' },
-                { id: 'rpg', label: '角色扮演' },
-                { id: 'management', label: '模拟经营与建造' },
-                { id: 'puzzle', label: '解谜' },
-                { id: 'stealth', label: '潜行与生存' },
-                { id: 'sports', label: '竞速与体育' },
-                { id: 'party', label: '休闲派对与节奏' },
-                { id: 'narrative', label: '叙事与互动' },
-                { id: 'strategy', label: '策略与战棋' },
-                { id: 'cardtable', label: '牌桌与推理' },
-                { id: 'multiplayer', label: '联机对抗与协作' },
-                { id: 'life_sim', label: '生活模拟与养成' }
-            ]
-        },
         {
             key: 'time', label: '时间结构', layer: 'play',
             minPicks: 1, maxPicks: 1, target: 5, defaultOn: true, color: 'cyan',
