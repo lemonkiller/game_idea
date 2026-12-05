@@ -30,7 +30,7 @@ window.GIG.data.era = [
     plain: '运河与瓦舍交错的南方都城，早市、夜市与行会定下整座城的作息',
     desc: '用街巷宽度与赶集时段组织关卡，让货物、人流与行会规矩决定玩家的行动窗口',
     pace: ['慢'], tone: ['轻松', '严肃'], combat: ['非战斗', '策略'], space: ['平面2D', '网格', '界面'], scale: ['微观个体', '宏观建造'],
-    tags: ['cozy', 'family', 'medium'],
+    tags: ['cozy', 'medium'],
     requires: [], bans: [],
     ref: '《江南百景图》'
   },
@@ -48,7 +48,7 @@ window.GIG.data.era = [
     plain: '被城墙与哨卡封死的石砌城区，巷子窄到只能侧身通过，城门只开一处',
     desc: '用哨卡、封锁线与宵禁时段切成互不相通的区块，让通行许可成为主要资源',
     pace: ['慢', '中'], tone: ['黑暗', '严肃', '悬疑'], combat: ['潜行', '策略', '战斗', '非战斗'], space: ['平面2D', '立体3D', '网格'], scale: ['微观个体', '小队'],
-    tags: ['grim', 'mature', 'small'],
+    tags: ['grim', 'small'],
     requires: [], bans: [],
     ref: '《瘟疫传说》《亵渎神明》'
   },
@@ -95,7 +95,7 @@ window.GIG.data.era = [
     plain: '泥水与弹坑连成的平行壕沟，铁丝网与无人区隔开两支僵持的军队',
     desc: '把壕沟纵深、掩体与炮击节奏写成空间规则，用泥泞与噪声压缩视野与移动距离',
     pace: ['慢', '中'], tone: ['黑暗', '压抑', '严肃'], combat: ['战斗', '策略'], space: ['平面2D', '立体3D'], scale: ['小队', '微观个体'],
-    tags: ['grim', 'mature', 'small'],
+    tags: ['grim', 'small'],
     requires: [], bans: [],
     ref: '《战地 1》《11-11 记忆重述》'
   },
@@ -104,7 +104,7 @@ window.GIG.data.era = [
     plain: '宵禁后的占领城市，抵抗者用地下室、印刷机与暗号在搜查中维持联络',
     desc: '把身份伪装与搜查频率写成空间约束，让安全屋、传单与暗号决定行动半径',
     pace: ['慢', '中'], tone: ['压抑', '悬疑', '严肃'], combat: ['潜行', '策略', '非战斗'], space: ['平面2D', '立体3D', '界面'], scale: ['微观个体', '小队'],
-    tags: ['grim', 'mature', 'small'],
+    tags: ['grim', 'small'],
     requires: [], bans: [],
     ref: '《这是我的战争》《隐形公司》'
   },
@@ -281,7 +281,7 @@ window.GIG.data.era = [
     plain: '靠浮空矿石与古老风车悬在云海之上的群岛，岛间由飞艇与吊桥相连',
     desc: '把岛的高度差与吊桥的承重写成移动规则，用风车与浮石解释地形的连通与断开',
     pace: ['中', '快'], tone: ['轻松', '严肃'], combat: ['战斗', '非战斗', '策略'], space: ['平面2D', '立体3D', '网格'], scale: ['微观个体', '宏观建造'],
-    tags: ['epic', 'family', 'large'],
+    tags: ['epic', 'large'],
     requires: [], bans: [],
     ref: '《塞尔达传说 御天之剑》《空之轨迹》'
   },
@@ -319,7 +319,7 @@ window.GIG.data.era = [
     plain: '建在书桌、书架与茶杯之间的微缩世界，回形针当巨剑，台灯当太阳',
     desc: '把日常物件按新比例重新定义，让尺子、胶带与橡皮擦承担地形与工具的双重角色',
     pace: ['中', '慢'], tone: ['轻松', '荒诞'], combat: ['非战斗', '策略', '战斗'], space: ['平面2D', '立体3D', '网格'], scale: ['微观个体', '宏观建造'],
-    tags: ['cozy', 'comedy', 'family', 'micro'],
+    tags: ['cozy', 'comedy', 'micro'],
     requires: [], bans: [],
     ref: '《皮克敏》《拆箱》'
   },
@@ -328,7 +328,7 @@ window.GIG.data.era = [
     plain: '扫帚自己扫地、面包店飘着香气的小镇，居民有一堆古怪委托',
     desc: '把魔法写成日常设施而非战斗手段，用街区距离与店铺营业时间组织每日路线',
     pace: ['慢', '中'], tone: ['轻松'], combat: ['非战斗', '策略'], space: ['平面2D', '网格', '立体3D'], scale: ['微观个体', '宏观建造'],
-    tags: ['cozy', 'family', 'small'],
+    tags: ['cozy', 'small'],
     requires: [], bans: [],
     ref: '《星露谷物语》《动物森友会》'
   },
@@ -366,7 +366,7 @@ window.GIG.data.era = [
     plain: '玻璃穹顶与绿植融合的未来生态城，风车转动，阳光洒满梯田',
     desc: '把光照、水循环与作物层做成可读的系统，让生长周期替代倒计时推动玩家排布',
     pace: ['慢', '中'], tone: ['轻松'], combat: ['非战斗', '策略'], space: ['平面2D', '网格', '立体3D'], scale: ['宏观建造', '微观个体'],
-    tags: ['cozy', 'family', 'small'],
+    tags: ['cozy', 'small'],
     requires: [], bans: [],
     ref: '《伊始之地》《筑梦颂》'
   },

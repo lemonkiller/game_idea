@@ -12,7 +12,7 @@ window.GIG.data.genre = [
     desc: '冷静观察强敌招式前摇，严格控制体力条，在一招一式的精准博弈中寻找破绽',
     pace: ['快', '中'], tone: ['黑暗', '严肃'], combat: ['战斗'], space: ['立体3D', '平面2D'], scale: ['微观个体'],
     group: 'action',
-    tags: ['grim', 'mature', 'twitch', 'third3d', 'realtime'],
+    tags: ['grim', 'twitch', 'third3d', 'realtime'],
     requires: [], bans: [],
     ref: '《只狼》《泰坦之魂》'
   },
@@ -22,7 +22,7 @@ window.GIG.data.genre = [
     desc: '把重点放在接近路线与出手时机，警戒值与守卫视线决定成败，正面硬拼代价高昂',
     pace: ['中', '慢'], tone: ['严肃', '黑暗'], combat: ['潜行', '战斗'], space: ['平面2D', '立体3D'], scale: ['微观个体'],
     group: 'action',
-    tags: ['grim', 'mature', 'tactical', 'third3d', 'realtime'],
+    tags: ['grim', 'tactical', 'third3d', 'realtime'],
     requires: [], bans: [],
     ref: '《忍者印记》《耻辱》'
   },
@@ -42,7 +42,7 @@ window.GIG.data.genre = [
     desc: '用打击感与人群压迫感推进节奏，同屏敌人数决定战斗的呼吸与场面强度',
     pace: ['快', '中'], tone: ['热血', '荒诞'], combat: ['战斗'], space: ['平面2D'], scale: ['微观个体', '小队'],
     group: 'action',
-    tags: ['fast', 'side2d', 'realtime', 'teen', 'small'],
+    tags: ['fast', 'side2d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《怒之铁拳》《热血硬派》'
   },
@@ -52,7 +52,7 @@ window.GIG.data.genre = [
     desc: '把敌群当资源，用击飞数量与连段段数喂爽感，据点与敌方武将负责给节奏转折',
     pace: ['快'], tone: ['热血', '荒诞'], combat: ['战斗'], space: ['立体3D', '平面2D'], scale: ['微观个体'],
     group: 'action',
-    tags: ['fast', 'third3d', 'realtime', 'teen', 'medium'],
+    tags: ['fast', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《真三国无双》《战国无双》'
   },
@@ -62,7 +62,7 @@ window.GIG.data.genre = [
     desc: '围绕挑空、空中追打与落地衔接设计招式表，评分等级逼迫玩家不断换招而不复读',
     pace: ['快'], tone: ['热血', '荒诞'], combat: ['战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'action',
-    tags: ['twitch', 'third3d', 'realtime', 'teen', 'small'],
+    tags: ['twitch', 'third3d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《鬼泣》《猎天使魔女》'
   },
@@ -94,7 +94,7 @@ window.GIG.data.genre = [
     desc: '把成长交给局内升级与武器组合，把操作压力集中在躲避走位与三选一的取舍上',
     pace: ['快'], tone: ['荒诞', '严肃', '黑暗'], combat: ['战斗'], space: ['平面2D'], scale: ['微观个体'],
     group: 'shooter',
-    tags: ['fast', 'topdown', 'realtime', 'teen', 'small'],
+    tags: ['fast', 'topdown', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《吸血鬼幸存者》《土豆兄弟》'
   },
@@ -104,7 +104,7 @@ window.GIG.data.genre = [
     desc: '强调情报、掩体与射击节奏，关卡要给出绕行与突入两条解法，并让失败代价明确',
     pace: ['快', '中'], tone: ['严肃', '黑暗'], combat: ['战斗'], space: ['立体3D'], scale: ['小队'],
     group: 'shooter',
-    tags: ['tactical', 'first3d', 'realtime', 'mature', 'medium'],
+    tags: ['tactical', 'first3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《彩虹六号》《严阵以待》'
   },
@@ -114,7 +114,7 @@ window.GIG.data.genre = [
     desc: '把掩体布局与弹药补给当作关卡的节拍器，逼玩家在推进与换位之间反复做选择',
     pace: ['快', '中'], tone: ['严肃', '热血'], combat: ['战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'shooter',
-    tags: ['fast', 'third3d', 'realtime', 'teen', 'medium'],
+    tags: ['fast', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《战争机器》《全境封锁》'
   },
@@ -124,7 +124,7 @@ window.GIG.data.genre = [
     desc: '用速度、高度与机炮提前量描述战斗，让玩家体会咬尾、摆脱与俯冲的完整循环',
     pace: ['快'], tone: ['热血', '严肃'], combat: ['战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'shooter',
-    tags: ['fast', 'third3d', 'realtime', 'teen', 'medium'],
+    tags: ['fast', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《皇牌空战》《星际火狐》'
   },
@@ -136,7 +136,7 @@ window.GIG.data.genre = [
     desc: '精准把控起跳时机、滞空微调与落点衔接，一口气穿过高难机关与断崖',
     pace: ['快'], tone: ['严肃', '轻松', '荒诞'], combat: ['非战斗'], space: ['平面2D'], scale: ['微观个体'],
     group: 'platformer',
-    tags: ['fast', 'side2d', 'realtime', 'teen', 'small'],
+    tags: ['fast', 'side2d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《蔚蓝》《超级肉肉哥》'
   },
@@ -146,7 +146,7 @@ window.GIG.data.genre = [
     desc: '在四通八达的连通大地图中自由探索，习得新能力后回头打开原本无法触及的捷径',
     pace: ['快', '中'], tone: ['严肃', '黑暗', '悬疑'], combat: ['战斗'], space: ['平面2D'], scale: ['微观个体'],
     group: 'platformer',
-    tags: ['side2d', 'realtime', 'teen', 'medium'],
+    tags: ['side2d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《空洞骑士》《奥日》'
   },
@@ -156,7 +156,7 @@ window.GIG.data.genre = [
     desc: '把速度当作唯一资源，路线分叉要给出冒险抄近与稳妥兜底两种走法，失误直接损失动量',
     pace: ['快'], tone: ['热血', '严肃'], combat: ['非战斗'], space: ['立体3D', '平面2D'], scale: ['微观个体'],
     group: 'platformer',
-    tags: ['fast', 'side2d', 'realtime', 'teen', 'small'],
+    tags: ['fast', 'side2d', 'realtime', 'small'],
     requires: [], bans: ['idle'],
     ref: '《镜之边缘》《消逝的光芒》'
   },
@@ -166,7 +166,7 @@ window.GIG.data.genre = [
     desc: '关卡以收集品分布组织探索动线，每个角落都要给玩家一个值得绕过去的理由',
     pace: ['中', '慢'], tone: ['轻松', '温暖'], combat: ['非战斗', '战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'platformer',
-    tags: ['family', 'cozy', 'third3d', 'realtime', 'medium'],
+    tags: ['cozy', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《超级马力欧 奥德赛》《班卓熊》'
   },
@@ -178,7 +178,7 @@ window.GIG.data.genre = [
     desc: '在规整的棋盘战场上排兵布阵，围绕射程、掩体、高低差与行动顺序克敌制胜',
     pace: ['慢'], tone: ['严肃', '黑暗'], combat: ['策略', '战斗'], space: ['网格', '平面2D', '立体3D'], scale: ['小队'],
     group: 'rpg',
-    tags: ['turnbased', 'tactical', 'iso', 'teen', 'medium'],
+    tags: ['turnbased', 'tactical', 'iso', 'medium'],
     requires: [], bans: [],
     ref: '《陷阵之志》《幽浮》'
   },
@@ -188,7 +188,7 @@ window.GIG.data.genre = [
     desc: '通过每局随机获取与精简卡牌，围绕费用、抽牌与连携效果打磨出强力战术流派',
     pace: ['中', '慢'], tone: ['严肃', '荒诞', '悬疑'], combat: ['策略'], space: ['界面', '网格', '平面2D'], scale: ['微观个体', '小队'],
     group: 'rpg',
-    tags: ['turnbased', 'abstract', 'tactical', 'teen', 'small'],
+    tags: ['turnbased', 'abstract', 'tactical', 'small'],
     requires: [], bans: [],
     ref: '《杀戮尖塔》《小丑牌》'
   },
@@ -198,7 +198,7 @@ window.GIG.data.genre = [
     desc: '战前招募单位、凑齐羁绊并调整站位，开战后观察自动交锋并针对性复盘变阵',
     pace: ['中', '慢'], tone: ['轻松', '严肃', '荒诞'], combat: ['策略'], space: ['网格', '平面2D'], scale: ['小队'],
     group: 'rpg',
-    tags: ['turnbased', 'abstract', 'tactical', 'teen', 'small'],
+    tags: ['turnbased', 'abstract', 'tactical', 'small'],
     requires: [], bans: [],
     ref: '《背包乱斗》《军团战争》'
   },
@@ -208,7 +208,7 @@ window.GIG.data.genre = [
     desc: '每回合掷出随机点数并分配到不同技能槽，通过改点与连锁把运气转化为必胜局面',
     pace: ['慢'], tone: ['悬疑', '荒诞', '严肃'], combat: ['策略'], space: ['界面', '网格'], scale: ['微观个体'],
     group: 'rpg',
-    tags: ['turnbased', 'abstract', 'tactical', 'teen', 'small'],
+    tags: ['turnbased', 'abstract', 'tactical', 'small'],
     requires: [], bans: [],
     ref: '《骰子地下城》《切片与骰子》'
   },
@@ -218,7 +218,7 @@ window.GIG.data.genre = [
     desc: '用掉落表、词条随机与套装效果驱动重复游玩，难度层级决定收益上限与角色上限',
     pace: ['快', '中'], tone: ['黑暗', '热血'], combat: ['战斗'], space: ['立体3D', '平面2D'], scale: ['微观个体'],
     group: 'rpg',
-    tags: ['fast', 'third3d', 'realtime', 'teen', 'large'],
+    tags: ['fast', 'third3d', 'realtime', 'large'],
     requires: [], bans: [],
     ref: '《暗黑破坏神》《流放之路》'
   },
@@ -228,7 +228,7 @@ window.GIG.data.genre = [
     desc: '用可见的地标与可攀爬的地形引导自发路线，让兴趣点密度与旅途空档共同决定探索欲望',
     pace: ['中', '慢'], tone: ['温暖', '严肃', '热血'], combat: ['战斗', '非战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'rpg',
-    tags: ['third3d', 'realtime', 'epic', 'teen', 'large'],
+    tags: ['third3d', 'realtime', 'epic', 'large'],
     requires: [], bans: [],
     ref: '《塞尔达传说 旷野之息》《艾尔登法环》'
   },
@@ -238,7 +238,7 @@ window.GIG.data.genre = [
     desc: '时间持续流动，每名角色的行动条按速度累积，满了暂停选招，出手后重新累积',
     pace: ['中'], tone: ['热血', '严肃'], combat: ['战斗'], space: ['平面2D', '立体3D'], scale: ['小队'],
     group: 'rpg',
-    tags: ['atb', 'tactical', 'teen', 'third3d', 'medium'],
+    tags: ['atb', 'tactical', 'third3d', 'medium'],
     requires: [], bans: [],
     ref: '《最终幻想 四》'
   },
@@ -250,7 +250,7 @@ window.GIG.data.genre = [
     desc: '搭建采集、输送、加工与分拣产线，不断排查拥堵瓶颈让整套工业系统自动高效运转',
     pace: ['慢', '中'], tone: ['严肃', '轻松'], combat: ['非战斗', '策略'], space: ['平面2D', '网格', '立体3D'], scale: ['宏观建造'],
     group: 'management',
-    tags: ['tactical', 'topdown', 'realtime', 'teen', 'large'],
+    tags: ['tactical', 'topdown', 'realtime', 'large'],
     requires: [], bans: [],
     ref: '《异星工厂》《戴森球计划》'
   },
@@ -260,7 +260,7 @@ window.GIG.data.genre = [
     desc: '统筹有限的人力、资金与设施运转，时间持续推进，随时可以暂停调度，在收支平衡与突发状况间稳住大局',
     pace: ['慢', '中'], tone: ['轻松', '荒诞', '严肃'], combat: ['非战斗', '策略'], space: ['平面2D', '网格', '界面'], scale: ['宏观建造'],
     group: 'management',
-    tags: ['idle', 'abstract', 'rtwp', 'family', 'small'],
+    tags: ['idle', 'abstract', 'rtwp', 'small'],
     requires: [], bans: [],
     ref: '《双点医院》《迷你地铁》'
   },
@@ -270,7 +270,7 @@ window.GIG.data.genre = [
     desc: '在有限地形上规划防线与炮塔组合，利用射程交叉与地形延阻拦住波次来敌',
     pace: ['中'], tone: ['严肃', '轻松', '荒诞'], combat: ['策略'], space: ['平面2D', '网格', '立体3D'], scale: ['宏观建造'],
     group: 'management',
-    tags: ['tactical', 'topdown', 'realtime', 'teen', 'small'],
+    tags: ['tactical', 'topdown', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《王国保卫战》《穹顶守护者》'
   },
@@ -290,7 +290,7 @@ window.GIG.data.genre = [
     desc: '在荒芜地块上播撒种子、引入水文与生物链，时间持续推进，可暂停下来观察并引导一片生机盎然的自然生态',
     pace: ['慢'], tone: ['轻松'], combat: ['非战斗'], space: ['平面2D', '网格', '立体3D'], scale: ['宏观建造'],
     group: 'management',
-    tags: ['cozy', 'family', 'topdown', 'rtwp', 'small'],
+    tags: ['cozy', 'topdown', 'rtwp', 'small'],
     requires: [], bans: ['twitch'],
     ref: '《伊始之地》《筑梦颂》'
   },
@@ -300,7 +300,7 @@ window.GIG.data.genre = [
     desc: '把训练、体能、伤病与战术风格做成可调配的资源，让每场比赛的结果都能追溯到赛季决策',
     pace: ['慢', '中'], tone: ['热血', '轻松'], combat: ['非战斗', '策略'], space: ['界面', '网格'], scale: ['宏观建造'],
     group: 'management',
-    tags: ['tactical', 'abstract', 'turnbased', 'family', 'medium'],
+    tags: ['tactical', 'abstract', 'turnbased', 'medium'],
     requires: [], bans: [],
     ref: '《足球经理》《赛车经理》'
   },
@@ -312,7 +312,7 @@ window.GIG.data.genre = [
     desc: '仔细勘察现场细节、比对证词与时间线，揪出前后矛盾的破绽还原事件真相',
     pace: ['慢'], tone: ['悬疑', '严肃', '黑暗'], combat: ['非战斗'], space: ['界面', '平面2D', '立体3D'], scale: ['微观个体'],
     group: 'puzzle',
-    tags: ['tactical', 'abstract', 'grim', 'teen', 'small'],
+    tags: ['tactical', 'abstract', 'grim', 'small'],
     requires: [], bans: [],
     ref: '《奥伯拉丁的回归》《金偶像谜案》'
   },
@@ -322,7 +322,7 @@ window.GIG.data.genre = [
     desc: '通过推动或拼接场景里的规则块，直接改写当前关卡的物理法则与通关条件',
     pace: ['慢'], tone: ['轻松', '悬疑', '荒诞'], combat: ['非战斗'], space: ['网格', '平面2D'], scale: ['微观个体'],
     group: 'puzzle',
-    tags: ['tactical', 'flat2d', 'turnbased', 'family', 'small'],
+    tags: ['tactical', 'flat2d', 'turnbased', 'small'],
     requires: [], bans: [],
     ref: '《Baba Is You》《帕特里克的箱子》'
   },
@@ -332,7 +332,7 @@ window.GIG.data.genre = [
     desc: '在反复重来的固定时间段内记住NPC行程与机关规律，利用信息差一步步打破循环',
     pace: ['慢', '中'], tone: ['悬疑', '严肃'], combat: ['非战斗', '潜行'], space: ['平面2D', '立体3D', '界面'], scale: ['微观个体'],
     group: 'puzzle',
-    tags: ['tactical', 'teen', 'small'],
+    tags: ['tactical', 'small'],
     requires: [], bans: [],
     ref: '《星际拓荒》《十二分钟》'
   },
@@ -342,7 +342,7 @@ window.GIG.data.genre = [
     desc: '反复巡检看似正常的场景或监控画面，及时揪出细微违和并按规程冷静处置',
     pace: ['慢', '中'], tone: ['悬疑', '黑暗'], combat: ['非战斗'], space: ['立体3D', '界面', '平面2D'], scale: ['微观个体'],
     group: 'puzzle',
-    tags: ['horror', 'mature', 'first3d', 'realtime', 'small'],
+    tags: ['horror', 'first3d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《8号出口》《我在值班》'
   },
@@ -352,7 +352,7 @@ window.GIG.data.genre = [
     desc: '一步一结算，把消除判定、连锁倍率与步数限制算清，让每一步都要权衡眼前得分与后续可用的盘面',
     pace: ['中', '慢'], tone: ['轻松', '温暖'], combat: ['非战斗'], space: ['界面', '网格'], scale: ['微观个体'],
     group: 'puzzle',
-    tags: ['family', 'abstract', 'turnbased', 'micro', 'cozy'],
+    tags: ['abstract', 'turnbased', 'micro', 'cozy'],
     requires: [], bans: [],
     ref: '《俄罗斯方块》《糖果传奇》'
   },
@@ -364,7 +364,7 @@ window.GIG.data.genre = [
     desc: '不靠正面冲突，而是靠观察安保漏洞、绕开监控与调虎离山窃取核心机密后脱身',
     pace: ['中', '慢'], tone: ['悬疑', '严肃'], combat: ['潜行', '非战斗'], space: ['平面2D', '立体3D', '网格'], scale: ['微观个体'],
     group: 'stealth',
-    tags: ['tactical', 'third3d', 'realtime', 'teen', 'medium'],
+    tags: ['tactical', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《隐形公司》《枪口》'
   },
@@ -374,7 +374,7 @@ window.GIG.data.genre = [
     desc: '携带有限装备深入高危禁区搜刮高价值物资，并在局势失控前活着抵达撤离点',
     pace: ['快', '中'], tone: ['严肃', '黑暗'], combat: ['战斗', '潜行'], space: ['平面2D', '立体3D'], scale: ['微观个体', '小队'],
     group: 'stealth',
-    tags: ['tactical', 'first3d', 'realtime', 'mature', 'medium'],
+    tags: ['tactical', 'first3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《逃离塔科夫》《零希沃特》'
   },
@@ -394,7 +394,7 @@ window.GIG.data.genre = [
     desc: '让追击者始终可见或可听，用资源有限的手电、障碍与藏身点把恐惧压在持续的追赶里',
     pace: ['快', '中'], tone: ['黑暗', '压抑'], combat: ['潜行', '非战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'stealth',
-    tags: ['horror', 'mature', 'first3d', 'realtime', 'small'],
+    tags: ['horror', 'first3d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《逃生》《黎明杀机》'
   },
@@ -406,7 +406,7 @@ window.GIG.data.genre = [
     desc: '把赛道弯道当作题面，让车辆调校与走线共同决定圈速，名次只是顺带的结果',
     pace: ['快'], tone: ['热血', '轻松'], combat: ['非战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'sports',
-    tags: ['fast', 'third3d', 'realtime', 'family', 'medium'],
+    tags: ['fast', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《GT 赛车》《极限竞速》'
   },
@@ -426,7 +426,7 @@ window.GIG.data.genre = [
     desc: '把动作组合与落地稳定性做成风险曲线，场地设计要给出多条难度不同的挑战路线',
     pace: ['快'], tone: ['热血', '荒诞'], combat: ['非战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'sports',
-    tags: ['fast', 'third3d', 'realtime', 'teen', 'medium'],
+    tags: ['fast', 'third3d', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《托尼霍克职业滑板》《极限滑雪》'
   },
@@ -448,7 +448,7 @@ window.GIG.data.genre = [
     desc: '利用重力、杠杆、反弹与连锁碰撞搭建奇妙装置，物理实时演算，可以暂停调整后用天马行空的方式达成目标',
     pace: ['中'], tone: ['轻松', '荒诞'], combat: ['非战斗'], space: ['平面2D', '立体3D'], scale: ['微观个体', '宏观建造'],
     group: 'party',
-    tags: ['comedy', 'family', 'flat2d', 'rtwp', 'small'],
+    tags: ['comedy', 'flat2d', 'rtwp', 'small'],
     requires: [], bans: [],
     ref: '《围攻》《桥梁建筑师》'
   },
@@ -458,7 +458,7 @@ window.GIG.data.genre = [
     desc: '每条规则只讲一句话，胜负在一分钟内见分晓，让换人比继续玩更吸引人',
     pace: ['快', '中'], tone: ['轻松', '荒诞'], combat: ['非战斗', '战斗'], space: ['平面2D', '界面'], scale: ['微观个体', '小队'],
     group: 'party',
-    tags: ['comedy', 'family', 'local', 'competitive', 'small'],
+    tags: ['comedy', 'local', 'competitive', 'small'],
     requires: ['local'], bans: [],
     ref: '《马力欧派对》《胡闹厨房》'
   },
@@ -470,7 +470,7 @@ window.GIG.data.genre = [
     desc: '在充满道德与利益权衡的对话与事件中做出决定，亲眼见证每个选择引发的连锁后果',
     pace: ['慢'], tone: ['悬疑', '严肃', '轻松', '黑暗'], combat: ['非战斗'], space: ['界面', '平面2D'], scale: ['微观个体'],
     group: 'narrative',
-    tags: ['tragic', 'mature', 'abstract', 'small'],
+    tags: ['tragic', 'abstract', 'small'],
     requires: [], bans: [],
     ref: '《请出示证件》《王权》'
   },
@@ -480,7 +480,7 @@ window.GIG.data.genre = [
     desc: '在拟真的老式电脑窗口、邮件、数据库与终端指令间切换，抽丝剥茧挖出秘密',
     pace: ['慢'], tone: ['悬疑', '严肃', '荒诞'], combat: ['非战斗'], space: ['界面'], scale: ['微观个体'],
     group: 'narrative',
-    tags: ['tactical', 'abstract', 'turnbased', 'teen', 'small'],
+    tags: ['tactical', 'abstract', 'turnbased', 'small'],
     requires: [], bans: [],
     ref: '《她的故事》《全网公敌》'
   },
@@ -490,7 +490,7 @@ window.GIG.data.genre = [
     desc: '把分支写进实拍脚本与剪辑点，让每次选择都能落到具体镜头，而不是只改一句旁白',
     pace: ['慢'], tone: ['悬疑', '压抑', '温暖'], combat: ['非战斗'], space: ['界面'], scale: ['微观个体'],
     group: 'narrative',
-    tags: ['mature', 'small', 'tragic'],
+    tags: ['small', 'tragic'],
     requires: [], bans: [],
     ref: '《暴雨》《晚班》'
   },
@@ -522,7 +522,7 @@ window.GIG.data.genre = [
     desc: '把伤害、命中与行动顺序写成可读的公式，让玩家在菜单里算清收益再按下确认',
     pace: ['慢'], tone: ['热血', '严肃'], combat: ['战斗', '策略'], space: ['界面', '网格'], scale: ['小队'],
     group: 'strategy',
-    tags: ['turnbased', 'tactical', 'abstract', 'teen', 'small'],
+    tags: ['turnbased', 'tactical', 'abstract', 'small'],
     requires: [], bans: [],
     ref: '《女神异闻录》《暗喻幻想》'
   },
@@ -542,7 +542,7 @@ window.GIG.data.genre = [
     desc: '时间连续推进，每枚棋子的行动条按速度累积，满格才可行动，插队技能会改变后续顺序',
     pace: ['中', '慢'], tone: ['严肃'], combat: ['策略'], space: ['网格'], scale: ['小队'],
     group: 'strategy',
-    tags: ['atb', 'tactical', 'topdown', 'teen', 'medium'],
+    tags: ['atb', 'tactical', 'topdown', 'medium'],
     requires: [], bans: [],
     ref: '《格兰蒂亚》'
   },
@@ -574,7 +574,7 @@ window.GIG.data.genre = [
     desc: '规则要少到一眼记全，深度来自子力交换与位置价值，界面只需把棋盘与计时讲清楚',
     pace: ['慢'], tone: ['严肃', '轻松'], combat: ['策略'], space: ['网格', '界面'], scale: ['微观个体'],
     group: 'cardtable',
-    tags: ['turnbased', 'abstract', 'competitive', 'family', 'micro'],
+    tags: ['turnbased', 'abstract', 'competitive', 'micro'],
     requires: [], bans: [],
     ref: '《围棋》《国际象棋》'
   },
@@ -616,7 +616,7 @@ window.GIG.data.genre = [
     desc: '把兵种、弹药与复活资源分给不同角色，让队伍必须互相补位才能撑过一波波攻势',
     pace: ['快'], tone: ['热血', '严肃'], combat: ['战斗'], space: ['立体3D'], scale: ['小队'],
     group: 'multiplayer',
-    tags: ['online', 'realtime', 'teen', 'medium'],
+    tags: ['online', 'realtime', 'medium'],
     requires: [], bans: [],
     ref: '《求生之路》《深岩银河》'
   },
@@ -648,7 +648,7 @@ window.GIG.data.genre = [
     desc: '把成长写成随时间自然累积的曲线，离线也在推进，让玩家每次回来只需做几次升级选择就能看到明显跃迁',
     pace: ['慢'], tone: ['轻松', '荒诞'], combat: ['非战斗'], space: ['界面'], scale: ['宏观建造'],
     group: 'life_sim',
-    tags: ['idle', 'abstract', 'realtime', 'family', 'small'],
+    tags: ['idle', 'abstract', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《放置奇兵》《饼干点点乐》'
   },
@@ -658,7 +658,7 @@ window.GIG.data.genre = [
     desc: '用季节、作物周期与体力限制安排每日流程，时间按天连续推进，让扩张与休整在同一份日程里互相挤压',
     pace: ['慢'], tone: ['温暖', '轻松'], combat: ['非战斗'], space: ['平面2D', '网格'], scale: ['宏观建造'],
     group: 'life_sim',
-    tags: ['cozy', 'family', 'topdown', 'realtime', 'small'],
+    tags: ['cozy', 'topdown', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《星露谷物语》《牧场物语》'
   },
@@ -668,7 +668,7 @@ window.GIG.data.genre = [
     desc: '把油门、刹车与路况反馈做成可读的物理，让玩家在遵守规则与赶时间之间反复取舍',
     pace: ['中', '慢'], tone: ['轻松', '严肃'], combat: ['非战斗'], space: ['立体3D'], scale: ['微观个体'],
     group: 'life_sim',
-    tags: ['realtime', 'third3d', 'family', 'medium'],
+    tags: ['realtime', 'third3d', 'medium'],
     requires: [], bans: [],
     ref: '《欧洲卡车模拟》《雪地奔驰》'
   },
@@ -678,7 +678,7 @@ window.GIG.data.genre = [
     desc: '把等待、观察与手感判断做成采集的核心，让每一次收获都对应一段安静的野外节奏',
     pace: ['慢'], tone: ['温暖', '轻松'], combat: ['非战斗'], space: ['立体3D', '平面2D'], scale: ['微观个体'],
     group: 'life_sim',
-    tags: ['cozy', 'family', 'third3d', 'realtime', 'small'],
+    tags: ['cozy', 'third3d', 'realtime', 'small'],
     requires: [], bans: [],
     ref: '《钓鱼模拟世界》《月光水岸》'
   }

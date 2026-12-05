@@ -182,12 +182,6 @@ window.GIG.data = window.GIG.data || {};
             { tag: 'tragic', label: '悲剧' },
             { tag: 'epic', label: '史诗' }
         ] },
-        // singleValue：族内取值互斥，一次生成里只能出现一个取值
-        { id: 'rating', label: '内容分级', singleValue: true, tags: [
-            { tag: 'family', label: '全年龄' },
-            { tag: 'teen', label: '十二岁以上' },
-            { tag: 'mature', label: '成年向' }
-        ] },
         { id: 'operation', label: '操作强度', tags: [
             { tag: 'twitch', label: '毫秒级' },
             { tag: 'fast', label: '秒级反应' },
@@ -248,9 +242,6 @@ window.GIG.data = window.GIG.data || {};
     // 词条只声明自己带哪些标记，通用互斥由本表决定。
     // ---------------------------------------------------------------------
     var TAG_EXCLUSIONS = [
-        ['family', 'teen'],
-        ['family', 'mature'],
-        ['teen', 'mature'],
 
         ['solo', 'online'],
         ['solo', 'competitive'],
@@ -282,9 +273,6 @@ window.GIG.data = window.GIG.data || {};
     ];
 
     var TAG_EXCLUSION_REASONS = {
-        'family|teen': '全年龄与十二岁以上是互斥的分级口径，内容尺度无法同时成立',
-        'family|mature': '全年龄与成年向是互斥的分级口径',
-        'teen|mature': '同一作品只有一个内容分级',
         'solo|online': '单人体验与联机大厅要求的进度节奏不同',
         'solo|competitive': '单人体验没有对手，对抗需要第二名玩家',
         'solo|async': '单人体验没有别人留下的状态',

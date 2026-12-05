@@ -304,7 +304,7 @@ window.GIG.data.mechanic = [
     desc: '虚弱状态给出可处决窗口，处决期间无敌并回血，处决动作对站位有方向要求',
     pace: ['中'], tone: ['黑暗', '热血'], combat: ['战斗'], space: ['立体3D', '平面2D', '网格'], scale: ['微观个体'],
     group: 'combat', weight: 'support',
-    tags: ['mature'],
+    tags: [],
     requires: [], bans: [],
     ref: '《毁灭战士》《忍者龙剑传》'
   },

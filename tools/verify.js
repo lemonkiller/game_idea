@@ -68,7 +68,7 @@ function charLength(str) {
 var STUB_NAMES = ['样本甲一', '样本乙二', '样本丙三', '样本丁四', '样本戊五', '样本己六'];
 var STUB_PLAIN = '用于自测的样例词条，说明这一条在游戏里具体要让玩家做什么';
 var STUB_DESC = '自测样例描述：围绕这条词条搭建可验证的玩法段落，确认抽取、冲突检查与模板编译在缺少正式词库时仍然跑通';
-var STUB_TAG_POOL = ['epic', 'teen', 'fast', 'topdown', 'realtime', 'solo', 'small', 'medium'];
+var STUB_TAG_POOL = ['epic', 'tactical', 'fast', 'topdown', 'realtime', 'solo', 'small', 'medium'];
 var STUB_ATTRS = {
     pace: ['快', '中', '慢'],
     tone: ['严肃', '轻松', '悬疑', '温暖'],
