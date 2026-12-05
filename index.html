@@ -68,7 +68,7 @@
                 </div>
                 <div class="flex items-center gap-2 min-w-0">
                     <h1 class="text-lg font-bold tracking-tight text-od-bright truncate">游戏创意生成器</h1>
-                    <span id="axesCount" class="hidden sm:inline text-[11px] font-mono text-od-muted">0 轴参与生成</span>
+                    <span id="axesCount" class="hidden sm:inline text-[11px] font-mono text-od-muted">22 轴 · 启用 0</span>
                 </div>
             </div>
         </div>
@@ -101,7 +101,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-5 items-start">
 
             <!-- 输出区 -->
-            <section class="lg:order-2 flex flex-col rounded-xl bg-od-card border border-od-border shadow-xl shadow-black/30 overflow-hidden min-h-[640px]">
+            <section class="lg:order-2 flex flex-col rounded-xl bg-od-card border border-od-border shadow-xl shadow-black/30 overflow-hidden">
                 <div class="px-4 py-3 border-b border-od-border bg-od-panel flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-2 h-2 rounded-full bg-od-blue shrink-0"></span>
@@ -131,11 +131,11 @@
                     <span id="conflictText"></span>
                 </div>
 
-                <article id="readContainer" class="flex-1 p-6 sm:p-8 overflow-y-auto space-y-4 text-[17px] leading-[1.9]"></article>
+                <article id="readContainer" class="flex-1 p-6 sm:p-8 space-y-4 text-[17px] leading-[1.9]"></article>
             </section>
 
             <!-- 轴面板：四层折叠 -->
-            <section class="lg:order-1 flex flex-col rounded-xl bg-od-card border border-od-border shadow-md shadow-black/20 overflow-hidden lg:sticky lg:top-[68px] lg:max-h-[calc(100vh-84px)]">
+            <section class="lg:order-1 flex flex-col rounded-xl bg-od-card border border-od-border shadow-md shadow-black/20 overflow-hidden">
                 <div class="px-4 py-2.5 border-b border-od-border/70 bg-od-panel/50 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="text-sm font-semibold text-od-bright">创意要素</span>
@@ -143,7 +143,7 @@
                         <span id="lockCount" class="hidden px-2 py-0.5 rounded bg-od-yellow/15 border border-od-yellow/40 text-xs font-mono text-od-yellow">已锁定 0 项</span>
                     </div>
                 </div>
-                <div id="axesPanel" class="p-2.5 sm:p-3 flex flex-col gap-2 overflow-y-auto"></div>
+                <div id="axesPanel" class="p-2.5 sm:p-3 flex flex-col gap-2"></div>
             </section>
         </div>
     </main>

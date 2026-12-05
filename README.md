@@ -1,6 +1,6 @@
 # game_idea
 
-游戏创意生成器：静态网页，无构建步骤，直接输出一份要素清单：一句主张、每轴一行要素、一句灵感说明。通过 GitHub Pages 发布。
+游戏创意生成器：静态网页，无构建步骤，直接输出一份要素清单：一句主张、每轴一行要素、每词条两行说明、循环轴三层循环、未参与的轴，结尾一句灵感说明。通过 GitHub Pages 发布。
 访问地址：https://lemonkiller.github.io/game_idea/
 
 ## 文件
@@ -16,7 +16,7 @@ tools/verify.js     词库与引擎自检，node 运行
 docs/schema.md      轴定义、词条字段、标记词表、验收标准
 ```
 
-产物是一份要素清单：标题、一句主张、每轴一行要素与逐条说明，结尾一句灵感说明，不出成品游戏名与书名号。
+产物是一份要素清单：标题、一句主张、每轴一行要素、每词条 `plain` 与 `desc` 两行说明、循环轴的秒级分钟级小时级三层、未参与的轴，结尾一句灵感说明，不出成品游戏名与书名号。
 
 运行时不打包、不下载词库：`index.html` 只用普通 `<script>` 引入四个脚本，各轴词条由 `app/render.js` 在启动时逐个插入 `<script src="data/<key>.js">`。缺某个轴文件时界面给出提示并跳过该轴，不会白屏。
 
@@ -34,7 +34,7 @@ node tools/verify.js --stub
 
 ## 词库维护方式
 
-词条只声明自己带哪些标记（`tags`），以及个别排斥（`bans`）与结构依赖（`requires`）。词条只带标记，不带属性与参照字段。通用互斥集中在 `data/axes.js` 的 `tagExclusions` 里，新增互斥对要同时写进 `tagExclusionReasons` 给出理由。扩词条不需要改代码：冲突检查只认标记。
+词条只声明自己带哪些标记（`tags`），以及个别排斥（`bans`）与结构依赖（`requires`）。词条只带标记，不带属性与参照字段。`loop` 轴的词条另写 `secLoop`、`minLoop`、`hourLoop` 三句循环描述，每句三十到五十字，句末不带句号，句号由提示词模板补。通用互斥集中在 `data/axes.js` 的 `tagExclusions` 里，新增互斥对要同时写进 `tagExclusionReasons` 给出理由。扩词条不需要改代码：冲突检查只认标记。
 
 新增一条轴要动三处：`data/axes.js` 的轴清单、新建 `data/<key>.js`、`app/engine.js` 的抽取顺序。
 

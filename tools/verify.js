@@ -120,9 +120,9 @@ function stubEntry(axis, axisIndex, i) {
         entry.weight = i % 2 === 0 ? 'core' : 'support';
     }
     if (axis.key === 'loop') {
-        entry.secLoop = '每一秒内完成一次瞄准与一次闪避，判定窗口固定在六帧以内';
-        entry.minLoop = '每一个分钟级段落清空一片区域，回收资源并决定下一步行进方向';
-        entry.hourLoop = '每一个小时级阶段解锁一层新区域，把长期目标推进一个台阶';
+        entry.secLoop = '每一秒内完成一次瞄准与一次闪避，判定窗口固定在六帧以内，错过时机就要重新对准';
+        entry.minLoop = '每一个分钟级段落清空一片区域，回收资源并决定下一步往哪个方向行进';
+        entry.hourLoop = '每一个小时级阶段解锁一层新区域，把长期目标推进一个台阶，难度也随之抬高';
     }
     return entry;
 }
@@ -392,11 +392,11 @@ function checkEntries(GIG, data) {
             if (axis.key === 'loop') {
                 ['secLoop', 'minLoop', 'hourLoop'].forEach(function (k) {
                     if (!entry[k]) {
-                        warn(where + ' 缺少 ' + k);
+                        fail(where + ' 缺少 ' + k + '，循环轴词条必须写满秒级、分钟级、小时级三层');
                         return;
                     }
                     var l = charLength(entry[k]);
-                    if (l < 20 || l > 45) warn(where + ' ' + k + ' 字数 ' + l + '，契约建议二十到四十五字');
+                    if (l < 30 || l > 50) warn(where + ' ' + k + ' 字数 ' + l + '，契约要求三十到五十字');
                 });
             }
         });
@@ -719,7 +719,7 @@ function printDistribution(GIG, stats) {
     console.log('  退化抽取（过滤后候选为空）：' + stats.degradedTotal + ' 次');
 }
 // ---------------------------------------------------------------------
-// 要素清单：标题、一句主张、每轴一行、每词条一句说明、结尾说明句
+// 要素清单：标题、一句主张、每轴一行、每词条两行说明、循环轴三行、未参与的轴行、结尾说明句
 // 固定文本与 app/prompt.js 的实现逐字对齐，任何一侧改动都要同步另一侧
 // ---------------------------------------------------------------------
 var LIST_TITLE = '# 要素清单';
@@ -752,12 +752,22 @@ function generateAllAxesOnce(GIG, data, seed) {
     return null;
 }
 
-// 词条说明行文本：plain 原样；缺 plain 时取 desc 第一句并补句号；书名号剔除
-function explainText(item) {
-    var plain = item && item.plain;
-    if (plain) return String(plain).replace(/[《》]/g, '');
-    var head = String((item && item.desc) || '').trim().split(/[。，]/)[0];
-    return head ? (head + '。').replace(/[《》]/g, '') : '';
+// 说明行逐句补句号，避免词条自带句号时出现两个
+function sentence(text) {
+    var value = String(text || '').trim();
+    if (!value) return '';
+    if (/[。！？；：]$/.test(value)) return value;
+    return value + '。';
+}
+
+// 词条说明行文本：plain 与 desc 各一行，逐行补句号、剔除书名号；缺一条时只出存在的那一行
+function explainLines(item) {
+    var lines = [];
+    [item && item.plain, item && item.desc].forEach(function (text) {
+        var value = sentence(text);
+        if (value) lines.push(value.replace(/[《》]/g, ''));
+    });
+    return lines;
 }
 
 // 主张句：抽中的五条轴名称必须都在场
@@ -779,7 +789,8 @@ function checkPromptText(doc, where) {
     });
 }
 
-// 一份清单的七条：标题、主张句名称、每轴一行、行内全部词条名、每词条说明行、结尾说明句、禁用字样
+// 一份清单的九条：标题、主张句名称、每轴一行、机制轴的核心与支撑标记、行内全部词条名、
+// 每词条两行说明、循环轴三行、未参与的轴行、结尾说明句与禁用字样
 function checkListDoc(GIG, sel, doc, where) {
     if (doc.indexOf(LIST_TITLE) !== 0) {
         fail(where + '开头不是「' + LIST_TITLE + '」，实际开头：' + JSON.stringify(doc.slice(0, 24)));
@@ -798,16 +809,48 @@ function checkListDoc(GIG, sel, doc, where) {
             fail(where + '缺少轴行：' + prefix);
             return;
         }
+        // 机制轴行要标出核心与支撑，抽到支撑机制时必须带「（支撑）」
+        if (axis.key === 'mechanic') {
+            if (line.indexOf('（核心）') === -1) fail(where + '机制轴行缺少「（核心）」标记：' + prefix);
+            var hasSupport = picks.some(function (item) { return item.weight === 'support'; });
+            if (hasSupport && line.indexOf('（支撑）') === -1) fail(where + '机制轴行缺少「（支撑）」标记：' + prefix);
+        }
         picks.forEach(function (item) {
             if (line.indexOf(item.name) === -1) fail(where + '轴行缺少词条名：' + prefix + item.name);
-            var text = explainText(item);
-            if (!text) {
+            var texts = explainLines(item);
+            if (!texts.length) {
                 fail(where + '词条没有可核对的说明文本：' + item.name);
                 return;
             }
-            if (doc.indexOf('    ' + text) === -1) fail(where + '缺少词条说明行：' + item.name);
+            texts.forEach(function (text) {
+                if (doc.indexOf('    ' + text) === -1) fail(where + '缺少词条说明行：' + item.name + '：' + text);
+            });
+            // 循环轴三条循环句各占一行，接在说明行之后
+            if (axis.key === 'loop') {
+                [['秒级：', item.secLoop], ['分钟级：', item.minLoop], ['小时级：', item.hourLoop]].forEach(function (pair) {
+                    var text = sentence(pair[1]);
+                    if (!text) {
+                        fail(where + '循环轴词条缺少' + pair[0].slice(0, -1) + '描述：' + item.name);
+                        return;
+                    }
+                    if (doc.indexOf('    ' + pair[0] + text) === -1) {
+                        fail(where + '缺少循环行：' + pair[0] + item.name);
+                    }
+                });
+            }
         });
     });
+    // 未参与的轴：按轴定义顺序列出本次没有抽到词条的轴，紧接结尾说明句之前；全部轴都抽到时这一行不出现
+    var untaken = GIG.axes.filter(function (axis) { return !(sel[axis.key] || []).length; })
+        .map(function (axis) { return axis.label; });
+    if (untaken.length) {
+        var expect = '未参与的轴：' + untaken.join('、');
+        if (doc.indexOf('\n' + expect + '\n\n' + LIST_TAIL) === -1) {
+            fail(where + '缺少未参与的轴行，或内容与位置不对：期望紧接结尾说明句之前出现「' + expect + '」');
+        }
+    } else if (doc.indexOf('未参与的轴：') !== -1) {
+        fail(where + '全部轴都抽到词条时不应出现未参与的轴行');
+    }
     if (doc.indexOf(LIST_TAIL) === -1) fail(where + '缺少结尾说明句，或与原文不一致');
     checkPromptText(doc, where);
 }
@@ -826,6 +869,19 @@ function checkPrompt(GIG, stats, data) {
     var doc = GIG.prompt.compile(all.sel, { axes: GIG.axes });
     checkListDoc(GIG, all.sel, doc, '要素清单');
 
+    // 去掉两条轴再编译一次，校验「未参与的轴」行的内容、顺序与位置
+    var partial = {};
+    Object.keys(all.sel).forEach(function (key) { partial[key] = all.sel[key]; });
+    delete partial.players;
+    delete partial.business;
+    var partialDoc = GIG.prompt.compile(partial, { axes: GIG.axes });
+    var partialExpect = GIG.axes.filter(function (axis) { return !(partial[axis.key] || []).length; })
+        .map(function (axis) { return axis.label; });
+    if (partialDoc.indexOf('\n未参与的轴：' + partialExpect.join('、') + '\n\n' + LIST_TAIL) === -1) {
+        fail('去掉玩家构成与商业模式后的要素清单缺少未参与的轴行，或位置与内容不对：期望「未参与的轴：'
+            + partialExpect.join('、') + '」紧接结尾说明句之前');
+    }
+    checkListDoc(GIG, partial, partialDoc, '去掉玩家构成与商业模式的要素清单');
     // 真实词库再跑 200 次全轴生成复核同样这七条，避免只对单个样例成立
     if (!STUB) {
         var rand = mulberry32(20261206);

@@ -128,6 +128,9 @@ window.GIG = window.GIG || {};
             var gl = groupLabel(axis, item.group);
             if (gl) meta.push(gl);
             var title = (item.plain || '') + (item.desc ? '\n' + item.desc : '');
+            if (item.secLoop) title += '\n秒级：' + item.secLoop;
+            if (item.minLoop) title += '\n分钟级：' + item.minLoop;
+            if (item.hourLoop) title += '\n小时级：' + item.hourLoop;
             return '<span class="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-md border ' + style + ' text-[13px] font-semibold text-od-bright max-w-full whitespace-normal break-words" title="' + escapeHtml(title) + '">'
                 + '<span>' + escapeHtml(item.name) + '</span>'
                 + (meta.length ? '<span class="text-[10px] font-mono text-od-muted">' + escapeHtml(meta.join(' ')) + '</span>' : '')
@@ -177,11 +180,11 @@ window.GIG = window.GIG || {};
                 + '      <span class="w-1.5 h-3.5 rounded-full ' + style.bar + ' shrink-0"></span>'
                 + '      <span class="text-[13px] font-bold text-od-bright">' + escapeHtml(layer.label) + '</span>'
                 + '      <span class="text-[11px] font-mono ' + style.chip.split(' ')[0] + ' border px-1.5 py-0.5 rounded ' + style.chip.split(' ')[1] + '">'
-                + onCount + '/' + axes.length + '</span>'
+                + axes.length + ' 条 · 启用 ' + onCount + '</span>'
                 + '    </span>'
                 + '    <span class="text-[11px] text-od-muted truncate">' + escapeHtml(layer.hint) + '</span>'
                 + '  </summary>'
-                + '  <div class="p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">'
+                + '  <div class="p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">'
                 + axes.map(axisCard).join('')
                 + '  </div>'
                 + '</details>';
@@ -191,7 +194,7 @@ window.GIG = window.GIG || {};
 
     function updateHeader() {
         var onCount = enabledAxes().length;
-        if (el.axesCount) el.axesCount.textContent = onCount + ' 轴参与生成';
+        if (el.axesCount) el.axesCount.textContent = (GIG.axes || []).length + ' 轴 · 启用 ' + onCount;
         if (el.lockCount) {
             var n = state.locked.size;
             el.lockCount.textContent = '已锁定 ' + n + ' 项';

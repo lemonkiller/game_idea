@@ -1,4 +1,4 @@
-// 提示词编译：把选中词条排成一份要素清单——一句主张、每轴一行要素、结尾一句灵感说明。
+// 提示词编译：把选中词条排成一份要素清单——一句主张、每轴一行要素与逐条说明、循环三层、未参与的轴、结尾一句灵感说明。
 // 契约见 docs/schema.md。挂 window.GIG.prompt。
 window.GIG = window.GIG || {};
 
@@ -44,17 +44,14 @@ window.GIG = window.GIG || {};
         return (known && known.label) || axis.key || '';
     }
 
-    // 一条词条的说明：优先 plain；没有 plain 时取 desc 的第一句，结尾补句号
-    function explain(item) {
-        var text = item.plain;
-        if (text) {
-            text = sentence(text);
-        } else {
-            var firstClause = String(item.desc || '').trim().split(/[。，]/)[0];
-            text = firstClause ? firstClause + '。' : '';
-        }
-        // 说明里不许出现书名号
-        return text.replace(/[《》]/g, '');
+    // 一条词条的说明：plain 与 desc 各占一行，逐行补句号并剔除书名号；缺一条时只输出存在的那一行
+    function explainLines(item) {
+        var lines = [];
+        [item.plain, item.desc].forEach(function (text) {
+            var value = sentence(text);
+            if (value) lines.push(value.replace(/[《》]/g, ''));
+        });
+        return lines;
     }
 
     // 主张层：只放独立抽出的元素，一个成品类型名称都不出现。槽位缺失时删掉对应分句，不补词。
@@ -106,15 +103,36 @@ window.GIG = window.GIG || {};
         if (!axes.length) return NO_DATA + '\n';
 
         var blocks = [];
+        var untaken = [];
         axes.forEach(function (axis) {
             if (!axis || !axis.key) return;
             var picks = listOf(sel, axis.key);
-            if (!picks.length) return;
-            var names = picks.map(function (item) { return (item && item.name) || ''; });
+            if (!picks.length) {
+                untaken.push(labelOf(axis));
+                return;
+            }
+            // 机制轴在词条名后标出这条机制是核心还是支撑
+            var names = picks.map(function (item) {
+                var name = (item && item.name) || '';
+                if (axis.key === 'mechanic') {
+                    if (item.weight === 'core') name += '（核心）';
+                    else if (item.weight === 'support') name += '（支撑）';
+                }
+                return name;
+            });
             var lines = ['· ' + labelOf(axis) + '：' + names.join('、')];
             picks.forEach(function (item) {
-                var text = explain(item || {});
-                if (text) lines.push('    ' + text);
+                var entry = item || {};
+                explainLines(entry).forEach(function (text) {
+                    lines.push('    ' + text);
+                });
+                // 循环轴在说明之后补秒级、分钟级、小时级三层
+                if (axis.key === 'loop') {
+                    [['秒级：', entry.secLoop], ['分钟级：', entry.minLoop], ['小时级：', entry.hourLoop]].forEach(function (pair) {
+                        var text = sentence(pair[1]);
+                        if (text) lines.push('    ' + pair[0] + text);
+                    });
+                }
             });
             blocks.push(lines.join('\n'));
         });
@@ -123,6 +141,8 @@ window.GIG = window.GIG || {};
         var out = TITLE + '\n\n';
         if (claim.length) out += claim.join('；') + '。\n\n';
         if (blocks.length) out += blocks.join('\n') + '\n\n';
+        // 本次没有抽到词条的轴，按轴定义顺序列在结尾说明句之前
+        if (untaken.length) out += '未参与的轴：' + untaken.join('、') + '\n\n';
         out += TAIL + '\n';
         return out;
     }
