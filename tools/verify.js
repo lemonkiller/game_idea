@@ -171,7 +171,7 @@ function checkAxisMeta(GIG) {
     if (keys.genre) fail('data/axes.js 仍有 genre 轴：这条轴已删除');
     if (axes.length !== EXPECTED_AXIS_COUNT) fail('轴应为 ' + EXPECTED_AXIS_COUNT + ' 条，实际 ' + axes.length + ' 条');
     var offCount = axes.filter(function (axis) { return axis.defaultOn === false; }).length;
-    if (offCount !== 2) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求 business 与 players 两条');
+    if (offCount !== 0) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求二十二条轴默认全部参与');
 }
 
 // device 族必须收录的设备能力标记：input 十二条词条各带其一，缺一个就判失败

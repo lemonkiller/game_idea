@@ -65,7 +65,7 @@ window.GIG.data = window.GIG.data || {};
         },
         {
             key: 'players', label: '玩家构成', layer: 'play',
-            minPicks: 1, maxPicks: 1, target: 15, defaultOn: false, color: 'cyan',
+            minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'cyan',
             hint: '谁和谁一起玩，联机形态是什么',
             groups: []
         },
@@ -137,7 +137,7 @@ window.GIG.data = window.GIG.data || {};
         },
         {
             key: 'business', label: '商业模式', layer: 'limit',
-            minPicks: 1, maxPicks: 1, target: 12, defaultOn: false, color: 'purple',
+            minPicks: 1, maxPicks: 1, target: 12, defaultOn: true, color: 'purple',
             hint: '怎么收费、怎么运营，玩家付出什么',
             groups: []
         },

@@ -71,7 +71,7 @@
 ```
 
 `layer` 取值 `play`、`world`、`look`、`limit`，界面按层折叠。
-`defaultOn` 为 false 的轴默认不参与生成，界面上可手动开启。只有 `business` 与 `players` 为 false。
+二十二条轴默认全部参与生成，界面上点轴名可以关掉任意一条；`defaultOn` 仍保留为字段，取值全为 true。
 `color` 从 `blue`、`purple`、`green`、`yellow`、`red`、`cyan` 六个里取。
 
 ## 词条的数据结构

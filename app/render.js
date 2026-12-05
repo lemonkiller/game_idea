@@ -5,15 +5,6 @@ window.GIG = window.GIG || {};
 (function () {
     var GIG = window.GIG;
 
-    var BADGE_STYLES = {
-        blue: 'border-od-blue/35 bg-od-blue/10 text-od-blue',
-        purple: 'border-od-purple/35 bg-od-purple/10 text-od-purple',
-        green: 'border-od-green/35 bg-od-green/10 text-od-green',
-        yellow: 'border-od-yellow/35 bg-od-yellow/10 text-od-yellow',
-        red: 'border-od-red/35 bg-od-red/10 text-od-red',
-        cyan: 'border-od-cyan/35 bg-od-cyan/10 text-od-cyan'
-    };
-
     var LAYER_STYLES = {
         play: { chip: 'text-od-purple border-od-purple/40', bar: 'bg-od-purple' },
         world: { chip: 'text-od-blue border-od-blue/40', bar: 'bg-od-blue' },
@@ -109,61 +100,46 @@ window.GIG = window.GIG || {};
     var LOCK_ICON_OPEN = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-bright" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>';
     var REROLL_ICON = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-cyan" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992V4.356M2.985 19.644v-4.992m0 0h4.992M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182M2.985 14.652a8.25 8.25 0 0013.803 3.701l3.181-3.181"/></svg>';
 
-    function groupLabel(axis, id) {
-        if (!id) return '';
-        for (var i = 0; i < (axis.groups || []).length; i++) {
-            if (axis.groups[i].id === id) return axis.groups[i].label;
-        }
-        return '';
-    }
-
-    function itemChips(axis, picks) {
-        var style = BADGE_STYLES[axis.color] || BADGE_STYLES.blue;
-        if (!picks || picks.length === 0) {
-            return '<span class="text-[13px] text-od-muted">本轴没有可用词条</span>';
-        }
-        return picks.map(function (item, index) {
-            var meta = [];
-            if (axis.key === 'mechanic') meta.push(item.weight === 'core' ? '核心' : '支撑');
-            var gl = groupLabel(axis, item.group);
-            if (gl) meta.push(gl);
-            var title = (item.plain || '') + (item.desc ? '\n' + item.desc : '');
-            if (item.secLoop) title += '\n秒级：' + item.secLoop;
-            if (item.minLoop) title += '\n分钟级：' + item.minLoop;
-            if (item.hourLoop) title += '\n小时级：' + item.hourLoop;
-            return '<span class="inline-flex items-baseline gap-1 px-2 py-0.5 rounded-md border ' + style + ' text-[13px] font-semibold text-od-bright max-w-full whitespace-normal break-words" title="' + escapeHtml(title) + '">'
-                + '<span>' + escapeHtml(item.name) + '</span>'
-                + (meta.length ? '<span class="text-[10px] font-mono text-od-muted">' + escapeHtml(meta.join(' ')) + '</span>' : '')
-                + '</span>';
-        }).join('');
-    }
-
-    function axisCard(axis) {
+    // 一张卡片放一个抽中的元素。同一轴抽到多个元素时各占一张卡片，卡片高度固定。
+    // 卡片上只有四样东西：维度名、元素名、重抽按钮、锁定按钮。
+    function elementCard(axis, item) {
         var on = state.enabled.has(axis.key);
         var locked = state.locked.has(axis.key);
-        var picks = state.sel ? state.sel[axis.key] : null;
         var missing = !(GIG.data[axis.key] || []).length;
+        var style = LAYER_STYLES[axis.layer] || LAYER_STYLES.play;
         var borderClass = locked
             ? 'bg-od-yellow/5 border-od-yellow/70'
             : (on ? 'bg-od-bg/75 border-od-border/80' : 'bg-od-panel/50 border-od-border/40');
+        var name = item ? item.name : (missing ? '缺词库文件' : '未启用');
+        var nameClass = item
+            ? (on ? 'text-od-bright' : 'text-od-muted line-through')
+            : 'text-od-muted';
+        // 悬停提示带上白话定义与三层循环，不占版面
+        var title = '';
+        if (item) {
+            title = (item.plain || '') + (item.desc ? '\n' + item.desc : '');
+            if (item.secLoop) title += '\n秒级：' + item.secLoop;
+            if (item.minLoop) title += '\n分钟级：' + item.minLoop;
+            if (item.hourLoop) title += '\n小时级：' + item.hourLoop;
+        }
         return ''
-            + '<div class="px-3 py-2.5 rounded-lg border flex flex-col gap-1.5 min-w-0 transition-colors ' + borderClass + '">'
-            + '  <div class="flex items-center justify-between gap-2">'
-            + '    <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '点击关闭这条轴' : '点击开启这条轴') + '" class="flex items-center gap-1.5 min-w-0 text-left cursor-pointer">'
-            + '      <span class="w-1.5 h-3.5 rounded-full ' + (on ? (LAYER_STYLES[axis.layer] || LAYER_STYLES.play).bar : 'bg-od-border') + ' shrink-0"></span>'
-            + '      <span class="text-[13px] font-mono truncate ' + (locked ? 'text-od-yellow font-semibold' : (on ? 'text-od-bright' : 'text-od-muted line-through')) + '">' + escapeHtml(axis.label) + '</span>'
-            + (axis.maxPicks > 1 ? '<span class="text-[11px] font-mono text-od-cyan/80 shrink-0">×' + axis.maxPicks + '</span>' : '')
-            + '    </button>'
-            + '    <div class="flex items-center gap-0.5 shrink-0">'
-            + '      <button type="button" data-reroll="' + axis.key + '" title="只重抽这条轴" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer">' + REROLL_ICON + '</button>'
-            + '      <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
-            + '    </div>'
-            + '  </div>'
-            + '  <div class="flex flex-wrap items-center gap-1.5 ' + (on ? '' : 'opacity-50') + '">' + itemChips(axis, picks) + '</div>'
-            + (missing
-                ? '<div class="text-[11px] font-mono text-od-red">缺少 data/' + axis.key + '.js，本轴不参与生成</div>'
-                : '<div class="text-[11px] text-od-muted truncate" title="' + escapeHtml(axis.hint) + '">' + escapeHtml(axis.hint) + '</div>')
+            + '<div class="h-9 flex items-center gap-1 px-2 rounded-lg border min-w-0 transition-colors ' + borderClass + '">'
+            + '  <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '点击关闭这条轴' : '点击开启这条轴') + '" class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">'
+            + '    <span class="text-[11px] font-mono shrink-0 ' + (on ? style.chip.split(' ')[0] : 'text-od-muted') + '">' + escapeHtml(axis.label) + '</span>'
+            + '    <span class="text-[13px] truncate ' + nameClass + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(name) + '</span>'
+            + '  </button>'
+            + '  <button type="button" data-reroll="' + axis.key + '" title="只重抽这条轴" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0">' + REROLL_ICON + '</button>'
+            + '  <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
             + '</div>';
+    }
+
+    // 一条轴一张卡片；抽到多个元素时按元素拆成多张，维度名在每张上重复标注
+    function axisCards(axis) {
+        var picks = state.sel ? (state.sel[axis.key] || []) : [];
+        if (!picks.length) return elementCard(axis, null);
+        return picks.map(function (item) {
+            return elementCard(axis, item);
+        }).join('');
     }
 
     function renderAxesPanel() {
@@ -182,10 +158,9 @@ window.GIG = window.GIG || {};
                 + '      <span class="text-[11px] font-mono ' + style.chip.split(' ')[0] + ' border px-1.5 py-0.5 rounded ' + style.chip.split(' ')[1] + '">'
                 + axes.length + ' 条 · 启用 ' + onCount + '</span>'
                 + '    </span>'
-                + '    <span class="text-[11px] text-od-muted truncate">' + escapeHtml(layer.hint) + '</span>'
                 + '  </summary>'
-                + '  <div class="p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">'
-                + axes.map(axisCard).join('')
+                + '  <div class="p-1.5 flex flex-col gap-1">'
+                + axes.map(axisCards).join('')
                 + '  </div>'
                 + '</details>';
         }).join('');
