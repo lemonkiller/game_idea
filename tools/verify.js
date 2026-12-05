@@ -22,10 +22,8 @@ var problems = [];
 var warnings = [];
 var untaggedEntries = 0;
 
-// 实际规模：轴 22 条、词条 713 条、data/<key>.js 22 个。断言与契约都按这三个数写死
-var EXPECTED_AXIS_COUNT = 22;
-var EXPECTED_ENTRY_TOTAL = 713;
-var EXPECTED_DATA_FILES = 22;
+// 规模从轴定义派生，不写死数字：轴数取 GIG.axes.length，词条总数取各轴 target 之和，data 文件数取轴数
+var AXIS_ROLE_TOTAL = { skeleton: 10, flavor: 14, boundary: 5 };
 var INPUT_ENTRY_COUNT = 12;
 // 标记族只剩两族：社交形态与设备形态。内容尺度、操作强度、生产规模三族已整体删除
 var EXPECTED_FAMILY_IDS = ['social', 'device'];
@@ -162,16 +160,30 @@ function checkAxisMeta(GIG) {
         if (typeof axis.defaultOn !== 'boolean') fail(axis.key + ' 缺少 defaultOn');
         if (!axis.hint) fail(axis.key + ' 缺少 hint');
     });
-    ['time', 'spaceform', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
-        'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'business', 'fun', 'audience'
+    ['players', 'avatar', 'domain', 'era', 'subject', 'cast', 'hook', 'storydelivery', 'goal',
+        'opposition', 'stakes', 'curve', 'stages', 'mechanic', 'loop', 'time', 'level', 'control',
+        'spaceform', 'view', 'art', 'audio', 'tone', 'fun', 'limit', 'platform', 'input', 'business', 'audience'
     ].forEach(function (key) {
         if (!keys[key]) fail('轴清单缺少 ' + key);
     });
     // genre 是成品玩法类型轴，已删除，轴清单里不再有它
     if (keys.genre) fail('data/axes.js 仍有 genre 轴：这条轴已删除');
-    if (axes.length !== EXPECTED_AXIS_COUNT) fail('轴应为 ' + EXPECTED_AXIS_COUNT + ' 条，实际 ' + axes.length + ' 条');
+    // 作用层取值只许三档，且三种取值的条数按契约配平
+    var roleCounts = { skeleton: 0, flavor: 0, boundary: 0 };
+    axes.forEach(function (axis) {
+        if (!Object.prototype.hasOwnProperty.call(roleCounts, axis.role)) {
+            fail(axis.key + ' 的 role 非法：' + axis.role);
+            return;
+        }
+        roleCounts[axis.role]++;
+    });
+    Object.keys(AXIS_ROLE_TOTAL).forEach(function (role) {
+        if (roleCounts[role] !== AXIS_ROLE_TOTAL[role]) {
+            fail('role 为 ' + role + ' 的轴应为 ' + AXIS_ROLE_TOTAL[role] + ' 条，实际 ' + roleCounts[role] + ' 条');
+        }
+    });
     var offCount = axes.filter(function (axis) { return axis.defaultOn === false; }).length;
-    if (offCount !== 0) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求二十二条轴默认全部参与');
+    if (offCount !== 0) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求二十九条轴默认全部参与');
 }
 
 // device 族必须收录的设备能力标记：input 十二条词条各带其一，缺一个就判失败
@@ -281,8 +293,9 @@ function checkTagTable(GIG) {
 }
 
 // 标记归属：设备形态由平台轴与输入轴共同声明。时间结构与空间形态已成独立轴，不再用标记表达
-// social 族标记实际落在这些轴：audience、cast、fun、goal、hook、level、limit、loop、mechanic、players、view
-var SOCIAL_FAMILY_AXES = ['audience', 'cast', 'fun', 'goal', 'hook', 'level', 'limit', 'loop', 'mechanic', 'players', 'view'];
+// social 族标记实际落在这些轴：audience、avatar、cast、curve、domain、fun、goal、hook、level、limit、loop、mechanic、opposition、players、stages、stakes、storydelivery、view
+var SOCIAL_FAMILY_AXES = ['audience', 'avatar', 'cast', 'curve', 'domain', 'fun', 'goal', 'hook', 'level', 'limit',
+    'loop', 'mechanic', 'opposition', 'players', 'stages', 'stakes', 'storydelivery', 'view'];
 var TAG_OWNERSHIP = {
     social: SOCIAL_FAMILY_AXES,
     device: ['platform', 'input']
@@ -625,6 +638,7 @@ function runGenerations(GIG, data) {
     var preventedSum = 0, preventedMax = 0, preventedBuckets = [0, 0, 0, 0, 0];
     var repairedSum = 0, repairedMax = 0, repairedNonZero = 0, repairedBuckets = [0, 0, 0, 0, 0];
     var degradedTotal = 0;
+    var limitSameGroup = 0;
 
     for (var i = 0; i < RUNS; i++) {
         var result;
@@ -674,9 +688,13 @@ function runGenerations(GIG, data) {
                 }
             });
         });
+        // 创作限制抽到两条时不许同组，逐次统计违规
+        var limitPicks = result.sel.limit || [];
+        if (limitPicks.length === 2 && limitPicks[0].group === limitPicks[1].group) limitSameGroup++;
     }
 
     if (exceptions > 0) fail('生成抛异常 ' + exceptions + ' 次');
+    if (limitSameGroup > 0) fail('limit 抽到两条同组 ' + limitSameGroup + ' 次，契约要求两条不来自同一组');
 
     return {
         counts: counts,
@@ -687,6 +705,7 @@ function runGenerations(GIG, data) {
         prevented: { sum: preventedSum, max: preventedMax, buckets: preventedBuckets },
         repaired: { sum: repairedSum, max: repairedMax, nonZero: repairedNonZero, buckets: repairedBuckets },
         degradedTotal: degradedTotal,
+        limitSameGroup: limitSameGroup,
     };
 }
 
@@ -717,18 +736,42 @@ function printDistribution(GIG, stats) {
         + '，非零 ' + r.nonZero + ' 次，分布 0:' + r.buckets[0] + ' 1:' + r.buckets[1]
         + ' 2-3:' + r.buckets[2] + ' 4-10:' + r.buckets[3] + ' >10:' + r.buckets[4]);
     console.log('  退化抽取（过滤后候选为空）：' + stats.degradedTotal + ' 次');
+    console.log('  limit 两条同组：' + stats.limitSameGroup + ' 次');
 }
 // ---------------------------------------------------------------------
-// 要素清单：标题、一句主张、每轴一行、每词条两行说明、循环轴三行、未参与的轴行、结尾说明句
+// 游戏设计文档：十三节结构、固定句、标题分级与禁用字样
 // 固定文本与 app/prompt.js 的实现逐字对齐，任何一侧改动都要同步另一侧
 // ---------------------------------------------------------------------
-var LIST_TITLE = '# 要素清单';
-var LIST_TAIL = '这份清单只是一份灵感，不是定稿。任何一条都可以替换或删掉；也可以把它交给大模型，说明你想往哪个方向改，让它接着往下改。要素之间若有冲突，按你的想法取舍。';
-var CLAIM_AXES = ['control', 'era', 'time', 'spaceform', 'goal'];
-// 整份清单里不许出现的字样：章节小标题、书名号、成品玩法类型词与成品参照痕迹。三个含「参照」的词按片段拼接，
+var DOC_TITLE = '# 游戏设计文档';
+var DOC_TAIL = '本文档是设计起点，强度与技术实现由承接方按体量决定。';
+var DOC_RESET = '重置规则：失败后重置一局之内的位置与资源，保留已经学会的规则与已解锁的条目。';
+var DOC_MUST = '必须做：上述核心机制、目标与阻力三者在最小空间里先跑通一轮完整循环。';
+var DOC_MUSTNOT = '明确不做：清单之外的内容量、美术资产与商业化配置，由承接方按体量决定。';
+var DOC_MISSING = '本节要素未参与本次生成。';
+// 十三节的节名与顺序
+var DOC_SECTIONS = ['一句话主张', '设计支柱', '玩家反复做什么', '核心循环', '赢、输与重置', '阶段性目标', '阻力',
+    '世界与身份', '故事怎么讲', '空间与关卡', '看起来与听起来', '上手与难度', '范围与边界'];
+// 每节覆盖的轴，顺序与 app/prompt.js 一致
+var SECTION_AXES = {
+    '玩家反复做什么': ['mechanic', 'control', 'time'],
+    '核心循环': ['loop'],
+    '赢、输与重置': ['goal', 'stakes'],
+    '阶段性目标': ['stages'],
+    '阻力': ['opposition'],
+    '世界与身份': ['domain', 'era', 'subject', 'avatar', 'cast'],
+    '故事怎么讲': ['hook', 'storydelivery', 'tone'],
+    '空间与关卡': ['level', 'spaceform', 'view'],
+    '看起来与听起来': ['art', 'audio'],
+    '上手与难度': ['curve'],
+    '范围与边界': ['platform', 'input', 'business', 'audience', 'limit']
+};
+// 主张句必须点到的轴；机制轴另按核心与支撑两条单独核对
+var CLAIM_AXES = ['control', 'era', 'time', 'level', 'goal', 'opposition', 'stakes'];
+// 全文不许出现的字样：书名号、旧清单残留、引擎语言框架名与成品参照痕迹。含「参照」的词按片段拼接，
 // 避免本文件自身被验收的 grep 命中
 var REF_WORD = '参照';
-var FORBIDDEN_TEXTS = ['## ', '《', '玩法类型', '原型' + REF_WORD, '市面' + REF_WORD, '这是什么', '副类型提供什么', '市场' + REF_WORD, REF_WORD + '之间', '这一节是对照', '这一层的名称只用于对照'];
+var FORBIDDEN_TEXTS = ['《', '》', '未参与的轴', '玩法类型', '原型' + REF_WORD, '市面' + REF_WORD, '市场' + REF_WORD,
+    '引擎', 'JavaScript', 'TypeScript', 'Unity', 'Unreal', 'Godot', 'Cocos', 'Electron', 'React', 'Vue', 'WebGL', 'HTML', 'CSS'];
 
 // 全部轴启用的生成：默认启用的那套少了 business 与 players，结构校验要的是全量现场
 function generateAllAxes(GIG, data, rand) {
@@ -764,135 +807,257 @@ function sentence(text) {
 function explainLines(item) {
     var lines = [];
     [item && item.plain, item && item.desc].forEach(function (text) {
-        var value = sentence(text);
-        if (value) lines.push(value.replace(/[《》]/g, ''));
+        var value = sentence(text).replace(/[《》]/g, '');
+        if (value) lines.push(value);
     });
     return lines;
 }
 
-// 主张句：抽中的五条轴名称必须都在场
-function checkClaimLayer(sel, claim, where) {
+function coreMechanicOf(sel) {
+    var picks = sel.mechanic || [];
+    var core = null;
+    picks.forEach(function (item) {
+        if (!core && item.weight === 'core') core = item;
+    });
+    return core || picks[0] || null;
+}
+
+function supportMechanicOf(sel) {
+    var support = null;
+    (sel.mechanic || []).forEach(function (item) {
+        if (!support && item.weight === 'support') support = item;
+    });
+    return support;
+}
+
+// 拆节：核对一级标题、十三节二级标题的顺序与标题分级，返回每节正文
+function docSections(doc, where) {
+    var suffix = '\n\n' + DOC_TAIL + '\n';
+    if (doc.slice(-suffix.length) !== suffix) fail(where + '结尾不是空一行后的固定说明句');
+    var body = doc.slice(0, doc.length - suffix.length);
+    var lines = body.split('\n');
+    if (lines[0] !== DOC_TITLE) {
+        fail(where + '开头不是「' + DOC_TITLE + '」，实际开头：' + JSON.stringify(doc.slice(0, 24)));
+    }
+    var sections = [];
+    var current = null;
+    lines.forEach(function (line, index) {
+        if (line.indexOf('####') === 0) fail(where + '出现四级或更深的标题：' + line);
+        if (index > 0 && line.indexOf('# ') === 0) fail(where + '出现第二个一级标题：' + line);
+        if (line.charAt(0) === '#' && line.indexOf('# ') !== 0 && line.indexOf('## ') !== 0 && line.indexOf('### ') !== 0) {
+            fail(where + '出现无法识别的标题行：' + line);
+        }
+        if (line.indexOf('## ') === 0) {
+            current = { name: line.slice(3).trim(), lines: [] };
+            sections.push(current);
+        } else if (current) {
+            current.lines.push(line);
+        }
+    });
+    var names = sections.map(function (section) { return section.name; });
+    if (names.length !== DOC_SECTIONS.length) {
+        fail(where + '二级标题应为 ' + DOC_SECTIONS.length + ' 个，实际 ' + names.length + ' 个：' + names.join('、'));
+    }
+    DOC_SECTIONS.forEach(function (name, index) {
+        if (names[index] !== name) {
+            fail(where + '第 ' + (index + 1) + ' 节应为「' + name + '」，实际「' + (names[index] || '无') + '」');
+        }
+    });
+    return sections;
+}
+
+function bodyLines(section) {
+    var lines = section ? section.lines.slice() : [];
+    while (lines.length && lines[0].trim() === '') lines.shift();
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    return lines;
+}
+
+function sectionMap(sections) {
+    var map = {};
+    sections.forEach(function (section) { map[section.name] = section; });
+    return map;
+}
+
+// 主张句：抽中的骨架槽位名称必须都在场
+function checkClaimLayer(sel, claimLine, where) {
     CLAIM_AXES.forEach(function (key) {
         var item = (sel[key] || [])[0];
-        if (!item) {
-            fail(where + '缺少 ' + key + ' 轴，无法校验主张句');
-            return;
+        if (!item) return;
+        if (claimLine.indexOf('「' + item.name + '」') === -1) {
+            fail(where + '主张句缺少 ' + key + ' 轴名称：' + item.name);
         }
-        if (claim.indexOf(item.name) === -1) fail(where + '主张句缺少 ' + key + ' 轴名称：' + item.name);
+    });
+    var core = coreMechanicOf(sel);
+    if (core && claimLine.indexOf('「' + core.name + '」') === -1) fail(where + '主张句缺少核心机制名：' + core.name);
+    var support = supportMechanicOf(sel);
+    if (support && claimLine.indexOf('「' + support.name + '」') === -1) fail(where + '主张句缺少支撑机制名：' + support.name);
+}
+
+// 设计支柱：核心机制、阻力、失败代价三条，各接对应词条的 desc
+function checkPillars(sel, body, where) {
+    var rows = [];
+    var core = coreMechanicOf(sel);
+    if (core) rows.push({ label: '核心机制', item: core });
+    var opposition = (sel.opposition || [])[0];
+    if (opposition) rows.push({ label: '阻力', item: opposition });
+    var stakes = (sel.stakes || [])[0];
+    if (stakes) rows.push({ label: '失败代价', item: stakes });
+    rows.forEach(function (row) {
+        var desc = sentence(row.item.desc).replace(/[《》]/g, '');
+        var hit = false;
+        body.forEach(function (line) {
+            if (line.indexOf('- ') !== 0) return;
+            if (line.indexOf('「' + row.item.name + '」') === -1) return;
+            if (desc && line.indexOf(desc) === -1) return;
+            hit = true;
+        });
+        if (!hit) fail(where + '设计支柱缺少' + row.label + '一条，或没有接上该词条的 desc：' + row.item.name);
     });
 }
 
-// 整份清单里不许出现章节小标题、书名号与任何成品参照字样
+// 整份文档里不许出现书名号、旧清单残留与引擎语言框架名
 function checkPromptText(doc, where) {
     FORBIDDEN_TEXTS.forEach(function (text) {
         if (doc.indexOf(text) !== -1) fail(where + '出现禁用字样：' + text);
     });
 }
 
-// 一份清单的九条：标题、主张句名称、每轴一行、机制轴的核心与支撑标记、行内全部词条名、
-// 每词条两行说明、循环轴三行、未参与的轴行、结尾说明句与禁用字样
-function checkListDoc(GIG, sel, doc, where) {
-    if (doc.indexOf(LIST_TITLE) !== 0) {
-        fail(where + '开头不是「' + LIST_TITLE + '」，实际开头：' + JSON.stringify(doc.slice(0, 24)));
-    }
-    var claimLine = doc.split('\n\n')[1] || '';
-    checkClaimLayer(sel, claimLine, where);
-    GIG.axes.forEach(function (axis) {
-        var picks = sel[axis.key] || [];
-        if (!picks.length) return;
-        var prefix = '· ' + axis.label + '：';
-        var line = null;
-        doc.split('\n').forEach(function (row) {
-            if (line === null && row.indexOf(prefix) === 0) line = row;
-        });
-        if (line === null) {
-            fail(where + '缺少轴行：' + prefix);
-            return;
-        }
-        // 机制轴行要标出核心与支撑，抽到支撑机制时必须带「（支撑）」
-        if (axis.key === 'mechanic') {
-            if (line.indexOf('（核心）') === -1) fail(where + '机制轴行缺少「（核心）」标记：' + prefix);
-            var hasSupport = picks.some(function (item) { return item.weight === 'support'; });
-            if (hasSupport && line.indexOf('（支撑）') === -1) fail(where + '机制轴行缺少「（支撑）」标记：' + prefix);
-        }
-        picks.forEach(function (item) {
-            if (line.indexOf(item.name) === -1) fail(where + '轴行缺少词条名：' + prefix + item.name);
-            var texts = explainLines(item);
-            if (!texts.length) {
-                fail(where + '词条没有可核对的说明文本：' + item.name);
-                return;
-            }
-            texts.forEach(function (text) {
-                if (doc.indexOf('    ' + text) === -1) fail(where + '缺少词条说明行：' + item.name + '：' + text);
-            });
-            // 循环轴三条循环句各占一行，接在说明行之后
-            if (axis.key === 'loop') {
-                [['秒级：', item.secLoop], ['分钟级：', item.minLoop], ['小时级：', item.hourLoop]].forEach(function (pair) {
-                    var text = sentence(pair[1]);
-                    if (!text) {
-                        fail(where + '循环轴词条缺少' + pair[0].slice(0, -1) + '描述：' + item.name);
-                        return;
-                    }
-                    if (doc.indexOf('    ' + pair[0] + text) === -1) {
-                        fail(where + '缺少循环行：' + pair[0] + item.name);
+// 按节核对：每条抽中的词条有对应三级标题与紧跟的说明行，机制带核心支撑标记，循环轴五行齐备
+function checkAxisSections(GIG, sel, sections, where) {
+    var byName = sectionMap(sections);
+    Object.keys(SECTION_AXES).forEach(function (name) {
+        var body = bodyLines(byName[name]);
+        var any = false;
+        var filledAxes = SECTION_AXES[name].filter(function (key) { return (sel[key] || []).length > 0; }).length;
+        var multiAxis = filledAxes >= 2;
+        SECTION_AXES[name].forEach(function (key) {
+            var picks = sel[key] || [];
+            if (picks.length) any = true;
+            var axis = GIG.getAxis ? GIG.getAxis(key) : null;
+            var label = (axis && axis.label) || key;
+            picks.forEach(function (item) {
+                var mark = '';
+                if (key === 'mechanic') {
+                    if (item.weight === 'core') mark = '（核心）';
+                    else if (item.weight === 'support') mark = '（支撑）';
+                }
+                var heading = multiAxis ? '### ' + label + '：' + item.name + mark : '### ' + item.name + mark;
+                var at = body.indexOf(heading);
+                if (at === -1) {
+                    fail(where + '「' + name + '」节缺少三级标题：' + heading);
+                    return;
+                }
+                var expected = explainLines(item).map(function (text) { return '    ' + text; });
+                if (key === 'loop') {
+                    [['秒级：', item.secLoop], ['分钟级：', item.minLoop], ['小时级：', item.hourLoop]].forEach(function (pair) {
+                        expected.push('    ' + pair[0] + sentence(pair[1]).replace(/[《》]/g, ''));
+                    });
+                }
+                expected.forEach(function (line, offset) {
+                    if (body[at + 1 + offset] !== line) {
+                        fail(where + '「' + name + '」节词条「' + item.name + '」第 ' + (offset + 1) + ' 行说明不对：期望 ' + JSON.stringify(line));
                     }
                 });
-            }
+            });
+        });
+        if (!any && body.indexOf(DOC_MISSING) === -1) {
+            fail(where + '「' + name + '」节没有抽到词条时缺少固定句：' + DOC_MISSING);
+        }
+        if (any && body.indexOf(DOC_MISSING) !== -1) {
+            fail(where + '「' + name + '」节抽到了词条，却写了未参与的固定句');
+        }
+    });
+}
+
+// 整份文档的形态核对：一级标题、十三节、主张句、支柱、各节词条、重置句、必须做与明确不做、结尾说明句、禁用字样
+function checkDesignDoc(GIG, sel, doc, where) {
+    var sections = docSections(doc, where);
+    var byName = sectionMap(sections);
+
+    var claimBody = bodyLines(byName['一句话主张']);
+    var claim = claimBody[0] || '';
+    if (claim === DOC_MISSING) {
+        // 全部槽位缺失时本节只写固定句
+    } else {
+        if (claimBody.length !== 1) fail(where + '一句话主张应只有一行，实际 ' + claimBody.length + ' 行');
+        checkClaimLayer(sel, claim, where);
+    }
+
+    checkPillars(sel, bodyLines(byName['设计支柱']), where);
+    checkAxisSections(GIG, sel, sections, where);
+
+    var outcome = bodyLines(byName['赢、输与重置']);
+    if (outcome[outcome.length - 1] !== DOC_RESET) fail(where + '第五节末尾缺少重置规则句');
+
+    var scope = bodyLines(byName['范围与边界']);
+    var mustIndex = scope.indexOf(DOC_MUST);
+    var mustNotIndex = scope.indexOf(DOC_MUSTNOT);
+    if (mustIndex === -1) fail(where + '第十三节缺少必须做句');
+    if (mustNotIndex === -1) fail(where + '第十三节缺少明确不做句');
+    if (mustIndex !== -1 && mustNotIndex !== -1 && mustIndex > mustNotIndex) fail(where + '第十三节的必须做句应排在明确不做句之前');
+    if (scope[scope.length - 1] !== DOC_MUSTNOT) fail(where + '第十三节末尾不是明确不做句');
+
+    // 三级标题数应与各节覆盖轴抽中的词条总数相等
+    var headings = 0;
+    sections.forEach(function (section) {
+        section.lines.forEach(function (line) {
+            if (line.indexOf('### ') === 0) headings++;
         });
     });
-    // 未参与的轴：按轴定义顺序列出本次没有抽到词条的轴，紧接结尾说明句之前；全部轴都抽到时这一行不出现
-    var untaken = GIG.axes.filter(function (axis) { return !(sel[axis.key] || []).length; })
-        .map(function (axis) { return axis.label; });
-    if (untaken.length) {
-        var expect = '未参与的轴：' + untaken.join('、');
-        if (doc.indexOf('\n' + expect + '\n\n' + LIST_TAIL) === -1) {
-            fail(where + '缺少未参与的轴行，或内容与位置不对：期望紧接结尾说明句之前出现「' + expect + '」');
-        }
-    } else if (doc.indexOf('未参与的轴：') !== -1) {
-        fail(where + '全部轴都抽到词条时不应出现未参与的轴行');
+    var expectedHeadings = 0;
+    var counted = {};
+    Object.keys(SECTION_AXES).forEach(function (name) {
+        SECTION_AXES[name].forEach(function (key) {
+            if (counted[key]) return;
+            counted[key] = true;
+            expectedHeadings += (sel[key] || []).length;
+        });
+    });
+    if (headings !== expectedHeadings) {
+        fail(where + '三级标题应为 ' + expectedHeadings + ' 条，实际 ' + headings + ' 条');
     }
-    if (doc.indexOf(LIST_TAIL) === -1) fail(where + '缺少结尾说明句，或与原文不一致');
+
     checkPromptText(doc, where);
 }
 
 function checkPrompt(GIG, stats, data) {
     if (!stats.sample) {
-        fail('没有可用的生成结果，无法校验要素清单模板');
+        fail('没有可用的生成结果，无法校验设计文档模板');
         return null;
     }
     // 基础校验用全部轴启用的单次生成，不用默认启用那套轴
     var all = generateAllAxesOnce(GIG, data, 20261205);
     if (!all) {
-        fail('全部轴启用的单次生成不可用，无法校验要素清单');
+        fail('全部轴启用的单次生成不可用，无法校验设计文档');
         return null;
     }
     var doc = GIG.prompt.compile(all.sel, { axes: GIG.axes });
-    checkListDoc(GIG, all.sel, doc, '要素清单');
+    checkDesignDoc(GIG, all.sel, doc, '设计文档');
 
-    // 去掉两条轴再编译一次，校验「未参与的轴」行的内容、顺序与位置
+    // 去掉曲线轴再编译一次，校验「本节要素未参与本次生成。」的内容与位置
     var partial = {};
     Object.keys(all.sel).forEach(function (key) { partial[key] = all.sel[key]; });
+    delete partial.curve;
     delete partial.players;
-    delete partial.business;
     var partialDoc = GIG.prompt.compile(partial, { axes: GIG.axes });
-    var partialExpect = GIG.axes.filter(function (axis) { return !(partial[axis.key] || []).length; })
-        .map(function (axis) { return axis.label; });
-    if (partialDoc.indexOf('\n未参与的轴：' + partialExpect.join('、') + '\n\n' + LIST_TAIL) === -1) {
-        fail('去掉玩家构成与商业模式后的要素清单缺少未参与的轴行，或位置与内容不对：期望「未参与的轴：'
-            + partialExpect.join('、') + '」紧接结尾说明句之前');
+    var partialSections = docSections(partialDoc, '去掉曲线轴的设计文档');
+    var curveBody = bodyLines(sectionMap(partialSections)['上手与难度']);
+    if (curveBody.length !== 1 || curveBody[0] !== DOC_MISSING) {
+        fail('去掉曲线轴后「上手与难度」节应只有一行固定句：' + DOC_MISSING);
     }
-    checkListDoc(GIG, partial, partialDoc, '去掉玩家构成与商业模式的要素清单');
-    // 真实词库再跑 200 次全轴生成复核同样这七条，避免只对单个样例成立
+    checkDesignDoc(GIG, partial, partialDoc, '去掉曲线轴的设计文档');
+    // 真实词库再跑 200 次全轴生成复核同样这套断言，避免只对单个样例成立
     if (!STUB) {
         var rand = mulberry32(20261206);
         for (var i = 0; i < 200; i++) {
             var run = generateAllAxes(GIG, data, rand);
             if (!run || !run.sel || !run.trace || !run.trace.ok) {
-                fail('第 ' + (i + 1) + ' 次全轴生成不可用，无法复核要素清单');
+                fail('第 ' + (i + 1) + ' 次全轴生成不可用，无法复核设计文档');
                 continue;
             }
             var runDoc = GIG.prompt.compile(run.sel, { axes: GIG.axes });
-            checkListDoc(GIG, run.sel, runDoc, '第 ' + (i + 1) + ' 次全轴生成的要素清单');
+            checkDesignDoc(GIG, run.sel, runDoc, '第 ' + (i + 1) + ' 次全轴生成的设计文档');
         }
     }
     return doc;
@@ -929,8 +1094,9 @@ function main() {
         var dataFiles = fs.readdirSync(path.join(ROOT, 'data')).filter(function (f) {
             return /\.js$/.test(f) && f !== 'axes.js';
         });
-        if (dataFiles.length !== EXPECTED_DATA_FILES) {
-            fail('data/<key>.js 应为 ' + EXPECTED_DATA_FILES + ' 个，实际 ' + dataFiles.length + ' 个：' + dataFiles.join('、'));
+        var expectedDataFiles = GIG.axes.length;
+        if (dataFiles.length !== expectedDataFiles) {
+            fail('data/<key>.js 应为 ' + expectedDataFiles + ' 个，实际 ' + dataFiles.length + ' 个：' + dataFiles.join('、'));
         }
         var loaded = Object.keys(data);
         var lacking = GIG.axes.map(function (axis) { return axis.key; }).filter(function (key) {
@@ -947,8 +1113,9 @@ function main() {
         Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0));
 
     var totalEntries = Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0);
-    if (!STUB && totalEntries !== EXPECTED_ENTRY_TOTAL) {
-        fail('词条总数应为 ' + EXPECTED_ENTRY_TOTAL + ' 条，实际 ' + totalEntries + ' 条');
+    var entryTargetTotal = GIG.axes.reduce(function (sum, axis) { return sum + axis.target; }, 0);
+    if (!STUB && totalEntries !== entryTargetTotal) {
+        fail('词条总数应为各轴 target 之和 ' + entryTargetTotal + ' 条，实际 ' + totalEntries + ' 条');
     }
     checkEntries(GIG, data);
     // 无标记词条只是不参与互斥，不是问题，合成一行报告
@@ -970,7 +1137,7 @@ function main() {
 
     var doc = checkPrompt(GIG, stats, data);
     if (doc) {
-        console.log('要素清单字数：' + doc.length);
+        console.log('设计文档字数：' + doc.length);
     }
 
     if (warnings.length) {

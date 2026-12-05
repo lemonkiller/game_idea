@@ -38,12 +38,12 @@ window.GIG = window.GIG || {};
         return available[available.length - 1];
     }
 
-    // 抽取顺序。顺序只影响已用标记的传播方向，不影响各轴的独立性。
+    // 抽取顺序按硬度从硬到软，覆盖全部二十九条轴。顺序只影响已用标记的传播方向，不影响各轴的独立性。
     var DRAW_ORDER = [
-        'time', 'spaceform', 'subject', 'era', 'mechanic', 'hook', 'cast',
-        'loop', 'goal', 'level', 'control', 'players',
-        'view', 'tone', 'art', 'audio',
-        'limit', 'platform', 'input', 'business', 'fun', 'audience'
+        'platform', 'input', 'players', 'limit', 'time', 'spaceform', 'domain',
+        'era', 'subject', 'avatar', 'mechanic', 'opposition', 'stakes', 'goal',
+        'stages', 'loop', 'level', 'control', 'curve', 'storydelivery', 'hook',
+        'cast', 'view', 'tone', 'art', 'audio', 'business', 'fun', 'audience'
     ];
 
     // ---------------------------------------------------------------------
@@ -380,6 +380,21 @@ window.GIG = window.GIG || {};
         return count;
     }
 
+    // 创作限制抽两条时不许同组：第二条起先剔掉已抽组，剔空则回退原池并记一次退化
+    function narrowByGroup(pool, picks, counters) {
+        if (!picks || picks.length === 0) return pool;
+        var used = {};
+        picks.forEach(function (picked) {
+            if (picked && picked.group) used[picked.group] = true;
+        });
+        var narrowed = pool.filter(function (candidate) { return !used[candidate.group]; });
+        if (narrowed.length === 0) {
+            counters.degraded++;
+            return pool;
+        }
+        return narrowed;
+    }
+
     function drawAxis(axis, ctx) {
         var key = axis.key;
         var pool = ctx.data[key] || [];
@@ -404,7 +419,8 @@ window.GIG = window.GIG || {};
         var want = pickCount(axis, pool.length, ctx.rand);
         var picks = [];
         for (var j = 0; j < want; j++) {
-            var item = chooseOne(pool, namesOf(picks), ctx);
+            var candidatePool = axis.key === 'limit' ? narrowByGroup(pool, picks, ctx.counters) : pool;
+            var item = chooseOne(candidatePool, namesOf(picks), ctx);
             if (!item) break;
             picks.push(item);
         }
@@ -442,8 +458,9 @@ window.GIG = window.GIG || {};
         var want = Math.max(1, old.length);
         var picks = [];
         for (var i = 0; i < want; i++) {
-            var item = chooseOne(pool, oldNames.concat(namesOf(picks)), ctx);
-            if (!item) item = chooseOne(pool, namesOf(picks), ctx);
+            var candidatePool = key === 'limit' ? narrowByGroup(pool, picks, ctx.counters) : pool;
+            var item = chooseOne(candidatePool, oldNames.concat(namesOf(picks)), ctx);
+            if (!item) item = chooseOne(candidatePool, namesOf(picks), ctx);
             if (!item) break;
             picks.push(item);
         }

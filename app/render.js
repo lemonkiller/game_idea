@@ -12,6 +12,19 @@ window.GIG = window.GIG || {};
         limit: { chip: 'text-od-yellow border-od-yellow/40', bar: 'bg-od-yellow' }
     };
 
+    // 作用层三组：骨架定主结构，修饰调主结构，边界收主结构。组标题借层色区分，不新增颜色。
+    var ROLE_GROUPS = [
+        { id: 'skeleton', label: '骨架' },
+        { id: 'flavor', label: '修饰' },
+        { id: 'boundary', label: '边界' }
+    ];
+
+    var ROLE_STYLES = {
+        skeleton: LAYER_STYLES.play,
+        flavor: LAYER_STYLES.look,
+        boundary: LAYER_STYLES.limit
+    };
+
     var state = {
         enabled: null,
         locked: null,
@@ -56,6 +69,8 @@ window.GIG = window.GIG || {};
             var line = lines[i];
             if (line.trim() === '---') {
                 html += '<hr class="my-5 border-od-border/70">';
+            } else if (line.indexOf('## ') === 0) {
+                html += '<h3 class="text-[15px] font-bold text-od-blue pt-1 pb-1">' + escapeHtml(line.slice(3).trim()) + '</h3>';
             } else if (line.indexOf('# ') === 0) {
                 html += '<h2 class="text-lg sm:text-xl font-bold text-od-blue pt-1 pb-2 border-b border-od-border/60 flex items-center gap-2.5"><span class="w-1.5 h-4 rounded-full bg-od-blue shrink-0"></span><span>'
                     + escapeHtml(line.slice(2).trim()) + '</span></h2>';
@@ -146,19 +161,19 @@ window.GIG = window.GIG || {};
         }).join('');
     }
 
+    // 轴面板按作用层分三组折叠，三组都默认展开；每组标题右侧显示条数与启用数
     function renderAxesPanel() {
         if (!el.axesPanel) return;
-        var layers = GIG.layers || [];
-        var html = layers.map(function (layer) {
-            var axes = (GIG.axes || []).filter(function (axis) { return axis.layer === layer.id; });
-            var style = LAYER_STYLES[layer.id] || LAYER_STYLES.play;
+        var html = ROLE_GROUPS.map(function (group) {
+            var axes = (GIG.axes || []).filter(function (axis) { return axis.role === group.id; });
+            var style = ROLE_STYLES[group.id] || LAYER_STYLES.play;
             var onCount = axes.filter(function (axis) { return state.enabled.has(axis.key); }).length;
             return ''
                 + '<details open class="rounded-lg border border-od-border/70 bg-od-panel/40 overflow-hidden">'
                 + '  <summary class="px-3 py-2 cursor-pointer select-none flex items-center justify-between gap-2 hover:bg-od-card/60">'
                 + '    <span class="flex items-center gap-2 min-w-0">'
                 + '      <span class="w-1.5 h-3.5 rounded-full ' + style.bar + ' shrink-0"></span>'
-                + '      <span class="text-[13px] font-bold text-od-bright">' + escapeHtml(layer.label) + '</span>'
+                + '      <span class="text-[13px] font-bold text-od-bright">' + escapeHtml(group.label) + '</span>'
                 + '      <span class="text-[11px] font-mono ' + style.chip.split(' ')[0] + ' border px-1.5 py-0.5 rounded ' + style.chip.split(' ')[1] + '">'
                 + axes.length + ' 条 · 启用 ' + onCount + '</span>'
                 + '    </span>'

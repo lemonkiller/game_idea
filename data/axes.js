@@ -8,25 +8,93 @@ window.GIG.data = window.GIG.data || {};
     var GIG = window.GIG;
 
     // ---------------------------------------------------------------------
-    // 二十二条轴。layer 取值 play / world / look / limit，界面按层折叠。
+    // ---------------------------------------------------------------------
+    // 二十九条轴。layer 取值 play / world / look / limit，界面按层取色条与层徽标；
+    // role 取值 skeleton / flavor / boundary，界面按作用层分三组折叠。
     // minPicks / maxPicks 决定本轴一次抽几条；target 是本轴的目标词条数。
     // ---------------------------------------------------------------------
     var AXES = [
         {
-            key: 'time', label: '时间结构', layer: 'play',
-            minPicks: 1, maxPicks: 1, target: 5, defaultOn: true, color: 'cyan',
-            hint: '时间怎么推进：连续、轮流还是有停顿，独立于玩法类型抽取',
+            key: 'players', label: '玩家构成', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'cyan',
+            hint: '谁和谁一起玩，联机形态是什么',
             groups: []
         },
         {
-            key: 'spaceform', label: '空间形态', layer: 'look',
-            minPicks: 1, maxPicks: 1, target: 6, defaultOn: true, color: 'cyan',
-            hint: '画面用什么空间形式呈现：俯视、横版、等距、第一人称、第三人称还是抽象界面',
+            key: 'avatar', label: '玩家身份', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 18, defaultOn: true, color: 'yellow',
+            hint: '玩家扮演谁，与角色的距离有多远',
             groups: []
         },
         {
-            key: 'mechanic', label: '机制', layer: 'play',
-            minPicks: 2, maxPicks: 3, target: 202, defaultOn: true, color: 'cyan',
+            key: 'domain', label: '活动领域', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'blue',
+            hint: '玩家干的是哪一行，反复做哪类行当动作',
+            groups: []
+        },
+        {
+            key: 'era', label: '时代与场景', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 40, defaultOn: true, color: 'blue',
+            hint: '故事发生在什么时代、什么地貌与场所',
+            groups: []
+        },
+        {
+            key: 'subject', label: '情境与冲突', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 75, defaultOn: true, color: 'blue',
+            hint: '故事里出了什么矛盾，谁和谁为了什么对立',
+            groups: []
+        },
+        {
+            key: 'cast', label: '角色阵容', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 30, defaultOn: true, color: 'yellow',
+            hint: '玩家与谁打交道，角色的构成与关系是什么',
+            groups: []
+        },
+        {
+            key: 'hook', label: '故事钩子', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 36, defaultOn: true, color: 'yellow',
+            hint: '用一句什么钩子让玩家想知道后面发生什么',
+            groups: []
+        },
+        {
+            key: 'storydelivery', label: '叙事交付方式', layer: 'world', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 18, defaultOn: true, color: 'blue',
+            hint: '故事用什么方式抵达玩家',
+            groups: []
+        },
+        {
+            key: 'goal', label: '目标与成长', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'green',
+            hint: '玩家为什么继续玩下去，胜负条件与长期成长是什么',
+            groups: []
+        },
+        {
+            key: 'opposition', label: '阻力与对手来源', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'red',
+            hint: '什么东西在阻止玩家达成目标',
+            groups: []
+        },
+        {
+            key: 'stakes', label: '失败与风险结构', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 18, defaultOn: true, color: 'yellow',
+            hint: '输了损失什么，能不能挽回，代价落在哪里',
+            groups: []
+        },
+        {
+            key: 'curve', label: '难度与技能曲线', layer: 'play', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'green',
+            hint: '从不会到精通要爬多陡的坡，难度靠什么涨',
+            groups: []
+        },
+        {
+            key: 'stages', label: '阶段性目标', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'green',
+            hint: '游戏的推进被切成哪几个阶段，每个阶段要玩家做到什么',
+            groups: []
+        },
+        {
+            key: 'mechanic', label: '机制', layer: 'play', role: 'skeleton',
+            minPicks: 2, maxPicks: 3, target: 198, defaultOn: true, color: 'cyan',
             hint: '玩家反复执行哪些具体机制动作，至少一条核心机制',
             groups: [
                 { id: 'movement', label: '移动与操作' },
@@ -40,115 +108,99 @@ window.GIG.data = window.GIG.data || {};
             ]
         },
         {
-            key: 'loop', label: '循环与节奏结构', layer: 'play',
+            key: 'loop', label: '循环与节奏结构', layer: 'play', role: 'skeleton',
             minPicks: 1, maxPicks: 1, target: 17, defaultOn: true, color: 'cyan',
             hint: '一局之内按什么节奏循环，秒级、分钟级、小时级各做什么',
             groups: []
         },
         {
-            key: 'goal', label: '目标与成长', layer: 'play',
-            minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'green',
-            hint: '玩家为什么继续玩下去，胜负条件与长期成长是什么',
+            key: 'time', label: '时间结构', layer: 'play', role: 'skeleton',
+            minPicks: 1, maxPicks: 1, target: 9, defaultOn: true, color: 'cyan',
+            hint: '时间以什么形态往前走，独立于玩法类型抽取',
             groups: []
         },
         {
-            key: 'level', label: '地图与关卡结构', layer: 'play',
+            key: 'level', label: '地图与关卡结构', layer: 'play', role: 'skeleton',
             minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'cyan',
             hint: '空间如何组织，关卡怎样串联与推进',
             groups: []
         },
         {
-            key: 'control', label: '操控粒度', layer: 'play',
+            key: 'control', label: '操控粒度', layer: 'play', role: 'skeleton',
             minPicks: 1, maxPicks: 1, target: 16, defaultOn: true, color: 'green',
-            hint: '玩家在游戏里主要操作什么，是一个具体角色、一队单位、一套系统，还是不操作任何对象',
+            hint: '玩家在游戏里主要操作什么',
             groups: []
         },
         {
-            key: 'players', label: '玩家构成', layer: 'play',
-            minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'cyan',
-            hint: '谁和谁一起玩，联机形态是什么',
+            key: 'spaceform', label: '空间形态', layer: 'look', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 4, defaultOn: true, color: 'cyan',
+            hint: '画面用什么空间形式承载游戏世界',
             groups: []
         },
         {
-            key: 'era', label: '时代与场景', layer: 'world',
-            minPicks: 1, maxPicks: 1, target: 40, defaultOn: true, color: 'blue',
-            hint: '故事发生在什么时代、什么地貌与场所',
+            key: 'view', label: '视角与空间', layer: 'look', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 21, defaultOn: true, color: 'cyan',
+            hint: '镜头以什么位置与运动方式呈现这个空间',
             groups: []
         },
         {
-            key: 'subject', label: '题材', layer: 'world',
-            minPicks: 1, maxPicks: 1, target: 75, defaultOn: true, color: 'blue',
-            hint: '题材聚焦于什么对象、行业或领域',
-            groups: []
-        },
-        {
-            key: 'hook', label: '故事钩子', layer: 'world',
-            minPicks: 1, maxPicks: 1, target: 36, defaultOn: true, color: 'yellow',
-            hint: '用一句什么钩子让玩家想知道后面发生什么',
-            groups: []
-        },
-        {
-            key: 'cast', label: '角色阵容', layer: 'world',
-            minPicks: 1, maxPicks: 1, target: 30, defaultOn: true, color: 'yellow',
-            hint: '玩家与谁打交道，角色的构成与关系是什么',
-            groups: []
-        },
-        {
-            key: 'view', label: '视角与空间', layer: 'look',
-            minPicks: 1, maxPicks: 1, target: 20, defaultOn: true, color: 'cyan',
-            hint: '镜头以什么视角呈现空间，玩家看到什么',
-            groups: []
-        },
-        {
-            key: 'art', label: '美术风格', layer: 'look',
+            key: 'art', label: '美术风格', layer: 'look', role: 'flavor',
             minPicks: 1, maxPicks: 1, target: 40, defaultOn: true, color: 'green',
             hint: '画面用什么美术工序与视觉语言',
             groups: []
         },
         {
-            key: 'audio', label: '音频与配乐', layer: 'look',
+            key: 'audio', label: '音频与配乐', layer: 'look', role: 'flavor',
             minPicks: 1, maxPicks: 1, target: 15, defaultOn: true, color: 'red',
             hint: '声音与配乐是什么质感，怎么配合操作反馈',
             groups: []
         },
         {
-            key: 'tone', label: '叙事基调', layer: 'look',
+            key: 'tone', label: '叙事基调', layer: 'look', role: 'flavor',
             minPicks: 1, maxPicks: 1, target: 29, defaultOn: true, color: 'red',
             hint: '叙事情绪的基调是什么，事件反馈该带什么情绪',
             groups: []
         },
         {
-            key: 'limit', label: '创作限制', layer: 'limit',
-            minPicks: 1, maxPicks: 1, target: 70, defaultOn: true, color: 'yellow',
-            hint: '主动给自己加一条创作约束，逼出取舍',
+            key: 'fun', label: '乐趣类型', layer: 'play', role: 'flavor',
+            minPicks: 1, maxPicks: 1, target: 9, defaultOn: true, color: 'green',
+            hint: '玩家从哪一类愉悦里得到满足',
             groups: []
         },
         {
-            key: 'platform', label: '运行平台', layer: 'limit',
+            key: 'limit', label: '创作限制', layer: 'limit', role: 'boundary',
+            minPicks: 2, maxPicks: 2, target: 70, defaultOn: true, color: 'yellow',
+            hint: '这一版主动放弃什么能力或资源',
+            groups: [
+                { id: 'input', label: '输入限制' },
+                { id: 'resource', label: '资源限制' },
+                { id: 'info', label: '信息限制' },
+                { id: 'time', label: '时间限制' },
+                { id: 'space', label: '空间限制' },
+                { id: 'action', label: '行动限制' },
+                { id: 'scale', label: '体量限制' }
+            ]
+        },
+        {
+            key: 'platform', label: '运行平台', layer: 'limit', role: 'boundary',
             minPicks: 1, maxPicks: 1, target: 12, defaultOn: true, color: 'blue',
             hint: '游戏跑在什么设备上，性能与屏幕边界是什么',
             groups: []
         },
         {
-            key: 'input', label: '输入方式', layer: 'limit',
+            key: 'input', label: '输入方式', layer: 'limit', role: 'boundary',
             minPicks: 1, maxPicks: 1, target: 12, defaultOn: true, color: 'blue',
             hint: '玩家用什么设备与操作方式驱动游戏',
             groups: []
         },
         {
-            key: 'business', label: '商业模式', layer: 'limit',
+            key: 'business', label: '商业模式', layer: 'limit', role: 'boundary',
             minPicks: 1, maxPicks: 1, target: 12, defaultOn: true, color: 'purple',
             hint: '怎么收费、怎么运营，玩家付出什么',
             groups: []
         },
         {
-            key: 'fun', label: '乐趣类型', layer: 'limit',
-            minPicks: 1, maxPicks: 1, target: 9, defaultOn: true, color: 'green',
-            hint: '乐趣的主要来源是什么，玩家为什么觉得爽',
-            groups: []
-        },
-        {
-            key: 'audience', label: '目标受众', layer: 'limit',
+            key: 'audience', label: '目标受众', layer: 'limit', role: 'boundary',
             minPicks: 1, maxPicks: 1, target: 12, defaultOn: true, color: 'red',
             hint: '做给谁玩，他们的经验与耐心到什么程度',
             groups: []
