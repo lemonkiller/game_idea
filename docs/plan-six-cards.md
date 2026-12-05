@@ -86,7 +86,7 @@
 - 波二，模板与自检与界面。改 `app/prompt.js` 成一段话加一个问题，`tools/verify.js` 按六轴适配，`index.html` 与 `app/render.js` 的文案与卡面板适配。验收：`node tools/verify.js --stub` 通过。状态：通过。
 - 波三，词条。六卡拆三单，每单两卡一百六十条。三单验收：`data/world.js` 与 `data/goal.js`、`data/mechanic.js` 与 `data/twist.js`、`data/failure.js` 与 `data/style.js` 各八十条齐备，卡内检查脚本退出码 0，`bans` 十四条写在 mechanic 侧并指向存在的转折条目。状态：通过。
 - 波四，收尾。状态：通过。全量 `node tools/verify.js` 首跑违规九十条，由 `six-6-fix-verify` 修词条（world 八十条 plain 压到每句至多一个顿号或逗号，goal 两条同处理，mechanic 与 twist 四处「却」改掉）后退出码 0，十万次生成零残留，十三点六秒。旧词条文件三十七份已删，入库的二十七份可从 git 历史取回，未入库的十一份备份在 `temp/archive-11axis/`。二十份样张存 `temp/gen20-wave4.txt`。
-- 波五，提交。状态：待执行，分三批：先提交契约与引擎与模板与界面，再提交六份词条，最后提交文档与收尾。
+- 波五，提交。状态：通过。三批提交并推送 `main`：`c471fc4` 契约与引擎与模板与界面，`ce6c160` 六卡词条与删旧文件，`af816dc` 计划文档。
 
 ## 九、当前资产与在飞状态
 
