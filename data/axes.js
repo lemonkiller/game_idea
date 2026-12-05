@@ -1,4 +1,4 @@
-// 轴定义、标记词表、互斥表、属性取值表。
+// 轴定义、标记词表与互斥表。
 // 契约见 docs/schema.md。浏览器直接引入，node 可 require。
 window.GIG = window.GIG || {};
 window.GIG.data = window.GIG.data || {};
@@ -8,7 +8,7 @@ window.GIG.data = window.GIG.data || {};
     var GIG = window.GIG;
 
     // ---------------------------------------------------------------------
-    // 二十三条轴。layer 取值 play / world / look / limit，界面按层折叠。
+    // 二十二条轴。layer 取值 play / world / look / limit，界面按层折叠。
     // minPicks / maxPicks 决定本轴一次抽几条；target 是本轴的目标词条数。
     // ---------------------------------------------------------------------
     var AXES = [
@@ -136,12 +136,6 @@ window.GIG.data = window.GIG.data || {};
             groups: []
         },
         {
-            key: 'scope', label: '体量', layer: 'limit',
-            minPicks: 1, maxPicks: 1, target: 8, defaultOn: true, color: 'purple',
-            hint: '团队做多大体量，单局与通关各多长',
-            groups: []
-        },
-        {
             key: 'business', label: '商业模式', layer: 'limit',
             minPicks: 1, maxPicks: 1, target: 12, defaultOn: false, color: 'purple',
             hint: '怎么收费、怎么运营，玩家付出什么',
@@ -172,20 +166,6 @@ window.GIG.data = window.GIG.data || {};
     // 标记词表。按族分组，tags / requires / bans 只能从这里取值。
     // ---------------------------------------------------------------------
     var TAG_VOCAB = [
-        { id: 'scale_of_content', label: '内容尺度', tags: [
-            { tag: 'cozy', label: '治愈' },
-            { tag: 'grim', label: '冷峻' },
-            { tag: 'horror', label: '恐怖' },
-            { tag: 'comedy', label: '喜剧' },
-            { tag: 'tragic', label: '悲剧' },
-            { tag: 'epic', label: '史诗' }
-        ] },
-        { id: 'operation', label: '操作强度', tags: [
-            { tag: 'twitch', label: '毫秒级' },
-            { tag: 'fast', label: '秒级反应' },
-            { tag: 'tactical', label: '需要规划' },
-            { tag: 'idle', label: '可挂机' }
-        ] },
         { id: 'social', label: '社交形态', tags: [
             { tag: 'solo', label: '单人' },
             { tag: 'local', label: '同屏' },
@@ -193,18 +173,21 @@ window.GIG.data = window.GIG.data || {};
             { tag: 'competitive', label: '对抗' },
             { tag: 'async', label: '异步' }
         ] },
-        { id: 'production', label: '生产规模', tags: [
-            { tag: 'micro', label: '一人一周' },
-            { tag: 'small', label: '一人一月' },
-            { tag: 'medium', label: '小队半年' },
-            { tag: 'large', label: '团队一年以上' }
-        ] },
-        // 设备形态：平台自带设备标记，输入用 bans 反向排斥。不标 singleValue，「双端同步存档」跨设备。
+        // 设备形态：平台与输入两条轴都携带设备标记，专用外设与设备形态的互斥写在互斥表。不标 singleValue，「双端同步存档」跨设备。
         { id: 'device', label: '设备形态', tags: [
             { tag: 'dev_pc', label: '桌面与网页' },
             { tag: 'dev_console', label: '主机与街机' },
             { tag: 'dev_mobile', label: '手机与掌上' },
-            { tag: 'dev_vr', label: '虚拟现实' }
+            { tag: 'dev_vr', label: '虚拟现实' },
+            { tag: 'dev_pointer', label: '指针' },
+            { tag: 'dev_keys', label: '键盘' },
+            { tag: 'dev_pad', label: '手柄' },
+            { tag: 'dev_touch', label: '触屏' },
+            { tag: 'dev_motion', label: '体感' },
+            { tag: 'dev_lightgun', label: '光枪' },
+            { tag: 'dev_wheel', label: '方向盘' },
+            { tag: 'dev_voice', label: '语音' },
+            { tag: 'dev_panel', label: '打击面板' }
         ] }
     ];
 
@@ -229,8 +212,10 @@ window.GIG.data = window.GIG.data || {};
         ['solo', 'local'],
 
 
-        ['micro', 'large'],
-        ['micro', 'medium']
+        ['dev_vr', 'dev_touch'],
+        ['dev_mobile', 'dev_lightgun'],
+        ['dev_mobile', 'dev_wheel'],
+        ['dev_mobile', 'dev_panel']
     ];
 
     var TAG_EXCLUSION_REASONS = {
@@ -238,8 +223,10 @@ window.GIG.data = window.GIG.data || {};
         'solo|competitive': '单人体验没有对手，对抗需要第二名玩家',
         'solo|async': '单人体验没有别人留下的状态',
         'local|solo': '同屏合作要求第二名玩家同时在场，单人体验里没有同桌的另一个人',
-        'micro|large': '一人一周与团队一年以上是互斥的生产规模',
-        'medium|micro': '一人一周与小队半年是互斥的生产规模，同一作品只有一个体量口径'
+        'dev_touch|dev_vr': '头显里没有可触的屏，戴着它时双手在握持控制器',
+        'dev_lightgun|dev_mobile': '手机与掌上没有光枪接口，也没有可供指向的固定屏幕',
+        'dev_mobile|dev_wheel': '手机与掌上接不了方向盘与踏板',
+        'dev_mobile|dev_panel': '手机与掌上接不了打击面板'
     };
 
     // 理由表的键统一成字典序，查询方只需 pair.slice().sort().join('|')
@@ -249,46 +236,6 @@ window.GIG.data = window.GIG.data || {};
     });
     TAG_EXCLUSION_REASONS = NORMALIZED_REASONS;
 
-    // ---------------------------------------------------------------------
-    // 五个亲和度属性的允许取值。词条的这五个字段必须落在表内。
-    // ---------------------------------------------------------------------
-    var ATTRIBUTE_VALUES = {
-        pace: ['快', '中', '慢'],
-        tone: ['严肃', '黑暗', '悬疑', '轻松', '荒诞', '热血', '压抑', '温暖'],
-        combat: ['战斗', '非战斗', '策略', '潜行'],
-        space: ['平面2D', '立体3D', '网格', '界面', '文字'],
-        scale: ['微观个体', '小队', '宏观建造']
-    };
-
-    var ATTRIBUTE_KEYS = ['pace', 'tone', 'combat', 'space', 'scale'];
-
-    // 返回该属性取值是否合法
-    function isValidAttribute(name, value) {
-        var allowed = ATTRIBUTE_VALUES[name];
-        return Array.isArray(allowed) && allowed.indexOf(value) !== -1;
-    }
-
-    // 返回词条五属性的问题清单，空数组表示通过
-    function validateAttributes(item) {
-        var problems = [];
-        if (!item || typeof item !== 'object') return ['词条不是对象'];
-        ATTRIBUTE_KEYS.forEach(function (name) {
-            var value = item[name];
-            if (value === undefined || value === null || value === '') {
-                problems.push('缺少属性 ' + name);
-                return;
-            }
-            if (Array.isArray(value)) {
-                if (value.length === 0) problems.push('属性 ' + name + ' 是空数组');
-                value.forEach(function (v) {
-                    if (!isValidAttribute(name, v)) problems.push('属性 ' + name + ' 取值非法：' + v);
-                });
-                return;
-            }
-            if (!isValidAttribute(name, value)) problems.push('属性 ' + name + ' 取值非法：' + value);
-        });
-        return problems;
-    }
 
     function isValidTag(tag) {
         return Object.prototype.hasOwnProperty.call(TAG_SET, tag);
@@ -337,11 +284,7 @@ window.GIG.data = window.GIG.data || {};
     GIG.tagLabels = TAG_LABELS;
     GIG.tagExclusions = TAG_EXCLUSIONS;
     GIG.tagExclusionReasons = TAG_EXCLUSION_REASONS;
-    GIG.attributeValues = ATTRIBUTE_VALUES;
-    GIG.attributeKeys = ATTRIBUTE_KEYS;
-    GIG.isValidAttribute = isValidAttribute;
     GIG.isValidTag = isValidTag;
-    GIG.validateAttributes = validateAttributes;
     GIG.validateTags = validateTags;
     GIG.getAxis = getAxis;
 })();

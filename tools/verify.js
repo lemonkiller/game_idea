@@ -20,7 +20,22 @@ if (runsIndex !== -1 && argv[runsIndex + 1]) {
 
 var problems = [];
 var warnings = [];
+var untaggedEntries = 0;
 
+// 实际规模：轴 22 条、词条 713 条、data/<key>.js 22 个。断言与契约都按这三个数写死
+var EXPECTED_AXIS_COUNT = 22;
+var EXPECTED_ENTRY_TOTAL = 713;
+var EXPECTED_DATA_FILES = 22;
+var INPUT_ENTRY_COUNT = 12;
+// 标记族只剩两族：社交形态与设备形态。内容尺度、操作强度、生产规模三族已整体删除
+var EXPECTED_FAMILY_IDS = ['social', 'device'];
+var SOCIAL_TAG_COUNT = 5;
+var DEVICE_TAG_COUNT = 13;
+// 一条词条只允许这些字段：名称、说明、标记、自述排斥与依赖、机制权重、分组，以及 loop 轴的三句循环描述
+var ALLOWED_ENTRY_FIELDS = {
+    name: true, plain: true, desc: true, tags: true, requires: true, bans: true,
+    weight: true, group: true, secLoop: true, minLoop: true, hourLoop: true
+};
 function fail(message) {
     problems.push(message);
 }
@@ -68,13 +83,10 @@ function charLength(str) {
 var STUB_NAMES = ['样本甲一', '样本乙二', '样本丙三', '样本丁四', '样本戊五', '样本己六'];
 var STUB_PLAIN = '用于自测的样例词条，说明这一条在游戏里具体要让玩家做什么';
 var STUB_DESC = '自测样例描述：围绕这条词条搭建可验证的玩法段落，确认抽取、冲突检查与模板编译在缺少正式词库时仍然跑通';
-var STUB_TAG_POOL = ['epic', 'tactical', 'fast', 'grim', 'idle', 'solo', 'small', 'medium'];
-var STUB_ATTRS = {
-    pace: ['快', '中', '慢'],
-    tone: ['严肃', '轻松', '悬疑', '温暖'],
-    space: ['平面2D', '立体3D', '网格', '界面'],
-    scale: ['微观个体', '小队', '宏观建造', '小队']
-};
+var STUB_TAG_POOL = ['dev_pc', 'dev_console', 'dev_mobile', 'solo'];
+// 样例数据的设备标记：平台轴与输入轴各按取值给一个，避免自测因为缺标记而报违规
+var STUB_PLATFORM_TAGS = ['dev_pc', 'dev_console', 'dev_mobile', 'dev_vr'];
+var STUB_INPUT_TAGS = ['dev_pointer', 'dev_keys', 'dev_pad', 'dev_touch', 'dev_motion'];
 
 function stubEntry(axis, axisIndex, i) {
     var entry = {
@@ -82,12 +94,6 @@ function stubEntry(axis, axisIndex, i) {
         name: STUB_NAMES[i] + axisIndex,
         plain: STUB_PLAIN,
         desc: STUB_DESC,
-        pace: [STUB_ATTRS.pace[i % 3]],
-        tone: [STUB_ATTRS.tone[(i + axisIndex) % 4]],
-        // 样例数据造两档 combat 属性取值，只用于属性取值校验
-        combat: i % 2 === 0 ? ['战斗', '策略'] : ['策略'],
-        space: [STUB_ATTRS.space[(i * 2 + axisIndex) % 4]],
-        scale: [STUB_ATTRS.scale[(i + axisIndex * 2) % 3]],
         tags: [
             STUB_TAG_POOL[(i + axisIndex) % STUB_TAG_POOL.length],
             STUB_TAG_POOL[(i * 3 + axisIndex + 2) % STUB_TAG_POOL.length]
@@ -96,6 +102,16 @@ function stubEntry(axis, axisIndex, i) {
         bans: []
     };
     if (entry.tags[0] === entry.tags[1]) entry.tags.pop();
+    if (axis.key === 'platform') {
+        entry.tags.push(STUB_PLATFORM_TAGS[i % STUB_PLATFORM_TAGS.length]);
+    }
+    if (axis.key === 'input') {
+        entry.tags.push(STUB_INPUT_TAGS[i % STUB_INPUT_TAGS.length]);
+    }
+    // 只有两人的同屏场景，供「单人构成 × 两人同屏」互斥自测取用
+    if (axis.key === 'players' && i === 0) {
+        entry.tags = ['local'];
+    }
     if (axis.groups && axis.groups.length) {
         entry.group = axis.groups[i % axis.groups.length].id;
     }
@@ -147,15 +163,33 @@ function checkAxisMeta(GIG) {
         if (!axis.hint) fail(axis.key + ' 缺少 hint');
     });
     ['time', 'spaceform', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
-        'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'scope', 'business', 'fun', 'audience'
+        'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'business', 'fun', 'audience'
     ].forEach(function (key) {
         if (!keys[key]) fail('轴清单缺少 ' + key);
     });
     // genre 是成品玩法类型轴，已删除，轴清单里不再有它
     if (keys.genre) fail('data/axes.js 仍有 genre 轴：这条轴已删除');
+    if (axes.length !== EXPECTED_AXIS_COUNT) fail('轴应为 ' + EXPECTED_AXIS_COUNT + ' 条，实际 ' + axes.length + ' 条');
     var offCount = axes.filter(function (axis) { return axis.defaultOn === false; }).length;
     if (offCount !== 2) warn('defaultOn 为 false 的轴有 ' + offCount + ' 条，契约要求 business 与 players 两条');
 }
+
+// device 族必须收录的设备能力标记：input 十二条词条各带其一，缺一个就判失败
+var REQUIRED_DEVICE_TAGS = ['dev_pointer', 'dev_keys', 'dev_pad', 'dev_touch', 'dev_motion',
+    'dev_lightgun', 'dev_wheel', 'dev_voice', 'dev_panel'];
+// device 族允许携带该族标记的轴：平台轴声明硬件，输入轴声明这套操作需要的接口
+var DEVICE_FAMILY_AXES = ['platform', 'input'];
+// 互斥表必须恰好八对：四对硬件矛盾，四对人数矛盾。体量不进互斥表
+var REQUIRED_EXCLUSIONS = [
+    ['solo', 'online'],
+    ['solo', 'competitive'],
+    ['solo', 'async'],
+    ['solo', 'local'],
+    ['dev_vr', 'dev_touch'],
+    ['dev_mobile', 'dev_lightgun'],
+    ['dev_mobile', 'dev_wheel'],
+    ['dev_mobile', 'dev_panel']
+];
 
 function checkTagTable(GIG) {
     var vocab = GIG.tagVocab || [];
@@ -171,8 +205,21 @@ function checkTagTable(GIG) {
         });
     });
     if (total === 0) fail('标记词表为空');
+    var familyIds = vocab.map(function (family) { return family.id; });
+    EXPECTED_FAMILY_IDS.forEach(function (id) {
+        if (familyIds.indexOf(id) === -1) fail('标记词表缺少 ' + id + ' 族');
+    });
+    familyIds.forEach(function (id) {
+        if (EXPECTED_FAMILY_IDS.indexOf(id) === -1) {
+            fail('标记族只剩 ' + EXPECTED_FAMILY_IDS.join(' 与 ') + ' 两族，多出 ' + id + ' 族：内容尺度、操作强度、生产规模三族已整体删除');
+        }
+    });
+    if (familyIds.length !== EXPECTED_FAMILY_IDS.length) {
+        fail('标记族应为 ' + EXPECTED_FAMILY_IDS.length + ' 个，实际 ' + familyIds.length + ' 个：' + familyIds.join('、'));
+    }
     var exclusions = GIG.tagExclusions || [];
     if (exclusions.length === 0) fail('data/axes.js 未导出 tagExclusions');
+    var exclusionKeys = {};
     exclusions.forEach(function (pair) {
         if (!Array.isArray(pair) || pair.length !== 2) {
             fail('互斥表条目格式错误：' + JSON.stringify(pair));
@@ -181,20 +228,75 @@ function checkTagTable(GIG) {
         pair.forEach(function (tag) {
             if (!seen[tag]) fail('互斥表引用了词表外的标记：' + tag);
         });
+        if (pair[0] === pair[1]) {
+            fail('互斥对两标记相同，同族取值互斥会让同一台设备与自身冲突：' + pair[0]);
+        }
         var reasonKey = pair.slice().sort().join('|');
+        exclusionKeys[reasonKey] = true;
         var reasons = GIG.tagExclusionReasons || {};
-        if (!reasons[reasonKey]) fail('互斥对缺少理由：' + pair.join(' 与 '));
+        var reason = reasons[reasonKey];
+        if (!reason || !String(reason).trim()) fail('互斥对缺少理由：' + pair.join(' 与 '));
     });
-    var values = GIG.attributeValues || {};
-    (GIG.attributeKeys || []).forEach(function (name) {
-        if (!Array.isArray(values[name]) || values[name].length === 0) fail('属性允许取值表缺少 ' + name);
+    if (exclusions.length !== REQUIRED_EXCLUSIONS.length) {
+        fail('互斥表应为 ' + REQUIRED_EXCLUSIONS.length + ' 对，实际 ' + exclusions.length + ' 对');
+    }
+    REQUIRED_EXCLUSIONS.forEach(function (pair) {
+        var key = pair.slice().sort().join('|');
+        if (!exclusionKeys[key]) fail('互斥表缺少必备互斥对：' + pair.join(' 与 '));
     });
+
+    var familyById = {};
+    vocab.forEach(function (family) { familyById[family.id] = family; });
+    var socialFamily = familyById.social;
+    if (socialFamily) {
+        if ((socialFamily.tags || []).length !== SOCIAL_TAG_COUNT) {
+            fail('social 族应为 ' + SOCIAL_TAG_COUNT + ' 个标记，实际 ' + (socialFamily.tags || []).length + ' 个');
+        }
+        if (socialFamily.singleValue === true) {
+            fail('social 族不许标 singleValue：单人体验与联机体验本来就可以并列描述');
+        }
+    }
+
+    var deviceFamily = familyById.device;
+    if (!deviceFamily) {
+        fail('标记词表缺少 device 族');
+    } else {
+        var deviceTags = {};
+        (deviceFamily.tags || []).forEach(function (t) { deviceTags[t.tag] = true; });
+        REQUIRED_DEVICE_TAGS.forEach(function (tag) {
+            if (!deviceTags[tag]) fail('device 族缺少设备能力标记：' + tag);
+        });
+        if ((deviceFamily.tags || []).length !== DEVICE_TAG_COUNT) {
+            fail('device 族应为 ' + DEVICE_TAG_COUNT + ' 个标记，实际 ' + (deviceFamily.tags || []).length + ' 个');
+        }
+        if (deviceFamily.singleValue === true) {
+            fail('device 族不许标 singleValue：族内取值互斥会让一台设备与自身冲突');
+        }
+        DEVICE_FAMILY_AXES.forEach(function (axisKey) {
+            if ((TAG_OWNERSHIP.device || []).indexOf(axisKey) === -1) {
+                fail('device 族的声明轴归属缺少 ' + axisKey + ' 轴');
+            }
+        });
+    }
 }
 
-// 标记归属：设备形态只由平台声明。时间结构与空间形态已成独立轴，不再用标记表达
+// 标记归属：设备形态由平台轴与输入轴共同声明。时间结构与空间形态已成独立轴，不再用标记表达
+// social 族标记实际落在这些轴：audience、cast、fun、goal、hook、level、limit、loop、mechanic、players、view
+var SOCIAL_FAMILY_AXES = ['audience', 'cast', 'fun', 'goal', 'hook', 'level', 'limit', 'loop', 'mechanic', 'players', 'view'];
 var TAG_OWNERSHIP = {
-    device: ['platform']
+    social: SOCIAL_FAMILY_AXES,
+    device: ['platform', 'input']
 };
+
+// device 族的全部取值：输入轴词条必须至少带一个
+function deviceTagSet(GIG) {
+    var set = {};
+    (GIG.tagVocab || []).forEach(function (family) {
+        if (family.id !== 'device') return;
+        (family.tags || []).forEach(function (t) { set[t.tag] = true; });
+    });
+    return set;
+}
 
 function checkTagOwnership(GIG, data) {
     var familyOf = {};
@@ -244,8 +346,6 @@ function checkEntries(GIG, data) {
         }
 
         var names = {};
-        var sameValue = {};
-        (GIG.attributeKeys || []).forEach(function (k) { sameValue[k] = {}; });
 
         pool.forEach(function (entry, index) {
             var where = axis.key + '[' + index + ']' + (entry && entry.name ? '（' + entry.name + '）' : '');
@@ -273,16 +373,14 @@ function checkEntries(GIG, data) {
                 var descLen = charLength(entry.desc);
                 if (descLen < 30 || descLen > 60) warn(where + ' desc 字数 ' + descLen + '，契约建议三十到六十字');
             }
-
-            if (!Array.isArray(entry.tags) || entry.tags.length === 0) warn(where + ' tags 为空，该词条不参与标记约束');
-            GIG.validateTags(entry).forEach(function (p) { fail(where + ' ' + p); });
-            GIG.validateAttributes(entry).forEach(function (p) { fail(where + ' ' + p); });
-
-            (GIG.attributeKeys || []).forEach(function (k) {
-                var v = entry[k];
-                if (Array.isArray(v)) v = v.join('/');
-                if (v) sameValue[k][v] = true;
+            Object.keys(entry).forEach(function (key) {
+                if (!ALLOWED_ENTRY_FIELDS[key]) fail(where + ' 出现契约外的字段：' + key);
             });
+
+            // 无标记的词条不参与互斥，属正常状态，只累计条数，不逐条打警告
+            if (!Array.isArray(entry.tags) || entry.tags.length === 0) untaggedEntries++;
+            GIG.validateTags(entry).forEach(function (p) { fail(where + ' ' + p); });
+
 
             if (axis.key === 'mechanic') {
                 if (!entry.group) warn(where + ' 缺少 group');
@@ -303,13 +401,20 @@ function checkEntries(GIG, data) {
             }
         });
 
-        if (pool.length > 1) {
-            (GIG.attributeKeys || []).forEach(function (k) {
-                if (Object.keys(sameValue[k]).length === 1) {
-                    warn(axis.key + ' 的 ' + k + ' 全轴只有一个取值，契约要求不许全轴取同一个值');
-                }
-            });
+        // 输入轴的每条词条必须声明至少一种设备接口，否则设备互斥对输入轴不生效
+        if (!STUB && axis.key === 'input') {
+            var inputDeviceSet = deviceTagSet(GIG);
+            if (pool.length !== INPUT_ENTRY_COUNT) {
+                fail('input 轴应为 ' + INPUT_ENTRY_COUNT + ' 条词条，实际 ' + pool.length + ' 条');
+            }
+            var noDevice = pool.filter(function (entry) {
+                return !(entry.tags || []).some(function (tag) { return inputDeviceSet[tag]; });
+            }).map(function (entry) { return entry.name || '(无名)'; });
+            if (noDevice.length) {
+                fail('input 轴词条缺少 device 族标记：' + noDevice.join('、'));
+            }
         }
+
     });
 
     if (!STUB) {
@@ -365,8 +470,8 @@ function checkConflictLayers(GIG) {
     if (exclusionHits.length === 0) fail('互斥表求交未检出 solo 与 local 同时出现');
 
     var bansSel = {
-        mechanic: [fake('禁令样例', ['epic'], { bans: ['grim'] })],
-        tone: [fake('冷峻样例', ['grim'])]
+        mechanic: [fake('接口排斥样例', ['dev_mobile'], { bans: ['dev_wheel'] })],
+        tone: [fake('方向盘样例', ['dev_wheel'])]
     };
     if (engine.checkConflicts(bansSel, { axes: baseAxes, exclusions: GIG.tagExclusions })
         .filter(function (v) { return v.kind === 'bans'; }).length === 0) {
@@ -374,8 +479,8 @@ function checkConflictLayers(GIG) {
     }
 
     var requiresSel = {
-        mechanic: [fake('依赖样例', ['epic'], { requires: ['twitch'] })],
-        tone: [fake('基调样例', ['grim'])]
+        mechanic: [fake('依赖样例', ['dev_pad'], { requires: ['dev_lightgun'] })],
+        tone: [fake('触屏样例', ['dev_touch'])]
     };
     if (engine.checkConflicts(requiresSel, { axes: baseAxes, exclusions: GIG.tagExclusions })
         .filter(function (v) { return v.kind === 'requires'; }).length === 0) {
@@ -384,8 +489,8 @@ function checkConflictLayers(GIG) {
 
     var groupSel = {
         mechanic: [
-            fake('同组甲一', ['epic'], { group: 'action' }),
-            fake('同组乙二', ['epic'], { group: 'action' })
+            fake('同组甲一', ['solo'], { group: 'action' }),
+            fake('同组乙二', ['solo'], { group: 'action' })
         ]
     };
     var groupViolations = engine.checkConflicts(groupSel, { axes: baseAxes, exclusions: GIG.tagExclusions });
@@ -411,8 +516,8 @@ function checkFilterAndRepair(GIG, rand) {
     }
     // 互斥过滤场景：随机抽到 solo 后再抽 local 会被过滤掉
     var data = {
-        mechanic: [item('单人样例', 'solo'), item('史诗样例', 'epic')],
-        players: [item('同屏样例', 'local'), item('史诗玩家', 'epic')]
+        mechanic: [item('单人样例', 'solo'), item('桌面样例', 'dev_pc')],
+        players: [item('同屏样例', 'local'), item('桌面玩家', 'dev_pc')]
     };
     var prevented = 0;
     var repaired = 0;
@@ -443,8 +548,8 @@ function checkRequiresRepair(GIG, rand) {
         return entry;
     }
     var data = {
-        mechanic: [item('依赖样例', 'epic', { requires: ['twitch'] }), item('平实样例', 'epic')],
-        tone: [item('基调样例', 'epic')]
+        mechanic: [item('依赖样例', 'dev_pc', { requires: ['dev_panel'] }), item('平实样例', 'dev_pc')],
+        tone: [item('基调样例', 'dev_pc')]
     };
     var repaired = 0;
     var failed = 0;
@@ -456,6 +561,46 @@ function checkRequiresRepair(GIG, rand) {
     if (failed > 0) fail('依赖修复自测有 ' + failed + ' 次生成残留冲突');
     if (repaired === 0) fail('依赖修复自测没有触发终局修复，兜底路径未验证');
     return repaired;
+}
+
+// 新增互斥自测：单人玩家构成 + 需要两人同屏的机制，必须被过滤剔除或终局修复拉回
+function checkSoloVersusLocal(GIG, rand) {
+    var engine = GIG.engine;
+    var axes = [
+        { key: 'mechanic', label: '机制', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'purple', groups: [] },
+        { key: 'players', label: '玩家构成', minPicks: 1, maxPicks: 1, target: 2, defaultOn: true, color: 'red', groups: [] }
+    ];
+    function item(name, tags) {
+        return { name: name, tags: tags, requires: [], bans: [] };
+    }
+    var data = {
+        mechanic: [item('两人同屏协作机制', ['local']), item('单人也成立的机制', ['dev_pc'])],
+        players: [item('单人玩家构成', ['solo']), item('双人同屏构成', ['local'])]
+    };
+    var leaks = 0;
+    var failed = 0;
+    var prevented = 0;
+    var repaired = 0;
+    for (var i = 0; i < 500; i++) {
+        var result = engine.generate({ axes: axes, data: data, exclusions: GIG.tagExclusions, rand: rand });
+        if (!result || !result.trace.ok) {
+            failed++;
+            continue;
+        }
+        var tags = {};
+        Object.keys(result.sel).forEach(function (key) {
+            (result.sel[key] || []).forEach(function (entry) {
+                (entry.tags || []).forEach(function (tag) { tags[tag] = true; });
+            });
+        });
+        if (tags.solo && tags.local) leaks++;
+        prevented += result.trace.preventedByFilter;
+        repaired += result.trace.fixes.length;
+    }
+    if (leaks > 0) fail('单人玩家构成与两人同屏机制有 ' + leaks + ' 次同时出现，互斥没有生效');
+    if (failed > 0) fail('单人构成互斥自测有 ' + failed + ' 次生成残留冲突');
+    if (prevented === 0 && repaired === 0) fail('两人同屏机制与单人构成从未被过滤或修复，互斥自测没有覆盖到冲突');
+    return { prevented: prevented, repaired: repaired };
 }
 
 // ---------------------------------------------------------------------
@@ -725,6 +870,12 @@ function main() {
             var pool = GIG.data[axis.key];
             if (Array.isArray(pool)) data[axis.key] = pool;
         });
+        var dataFiles = fs.readdirSync(path.join(ROOT, 'data')).filter(function (f) {
+            return /\.js$/.test(f) && f !== 'axes.js';
+        });
+        if (dataFiles.length !== EXPECTED_DATA_FILES) {
+            fail('data/<key>.js 应为 ' + EXPECTED_DATA_FILES + ' 个，实际 ' + dataFiles.length + ' 个：' + dataFiles.join('、'));
+        }
         var loaded = Object.keys(data);
         var lacking = GIG.axes.map(function (axis) { return axis.key; }).filter(function (key) {
             return loaded.indexOf(key) === -1;
@@ -739,7 +890,14 @@ function main() {
     console.log('轴数量：' + GIG.axes.length + '，词条总数：' +
         Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0));
 
+    var totalEntries = Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0);
+    if (!STUB && totalEntries !== EXPECTED_ENTRY_TOTAL) {
+        fail('词条总数应为 ' + EXPECTED_ENTRY_TOTAL + ' 条，实际 ' + totalEntries + ' 条');
+    }
     checkEntries(GIG, data);
+    // 无标记词条只是不参与互斥，不是问题，合成一行报告
+    console.log('词条标记覆盖：' + (Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0) - untaggedEntries)
+        + ' 条带标记，' + untaggedEntries + ' 条无标记（不参与互斥）');
     // 样例数据的标记只用于跑通流程，不守归属；真实词库才校验
     if (!STUB) checkTagOwnership(GIG, data);
     checkConflictLayers(GIG);
@@ -747,6 +905,8 @@ function main() {
     console.log('互斥过滤自测：500 次生成，剔除候选 ' + filterStats.prevented + ' 个，终局修复 ' + filterStats.repaired + ' 次');
     var requiresRepaired = checkRequiresRepair(GIG, mulberry32(41));
     console.log('依赖兜底自测：1000 次生成，触发终局修复 ' + requiresRepaired + ' 次');
+    var soloLocalStats = checkSoloVersusLocal(GIG, mulberry32(43));
+    console.log('单人构成互斥自测：500 次生成，剔除候选 ' + soloLocalStats.prevented + ' 个，终局修复 ' + soloLocalStats.repaired + ' 次');
 
     var stats = runGenerations(GIG, data);
     console.log('生成完成：' + RUNS + ' 次，残留冲突 ' + stats.residual + ' 次，抛异常 ' + stats.exceptions + ' 次，抽中词条 ' + stats.picksTotal + ' 条次');

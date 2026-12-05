@@ -43,7 +43,7 @@ window.GIG = window.GIG || {};
         'time', 'spaceform', 'subject', 'era', 'mechanic', 'hook', 'cast',
         'loop', 'goal', 'level', 'control', 'players',
         'view', 'tone', 'art', 'audio',
-        'limit', 'scope', 'platform', 'input', 'business', 'fun', 'audience'
+        'limit', 'platform', 'input', 'business', 'fun', 'audience'
     ];
 
     // ---------------------------------------------------------------------
