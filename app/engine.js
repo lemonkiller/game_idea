@@ -485,17 +485,18 @@ window.GIG = window.GIG || {};
 
     // 抽一条：先按已用标记与已用排斥过滤，再优先满足结构依赖；
     // 过滤后为空时退化到冲突最少的候选并记账
-    // 硬兼容锚点：主类型（genre 第一条）的 combat 与 space；主类型还没抽时用已选并集
+    // 硬兼容锚点：动作层取机制第一条的 combat，空间层取空间形态的 space；锚点未同步时 combat 用已选并集
     function combatAnchor(ctx) {
         if (ctx.anchorCombat && Object.keys(ctx.anchorCombat).length > 0) return ctx.anchorCombat;
         return ctx.usedCombat;
     }
 
+    // 动作层的权威是机制，不是玩法类型：玩法类型是成品参照，名字与属性里写死了时间与空间，
+    // 拿它当 combat 锚点会把独立抽出的轴往回拽。所以锚点取已抽出 mechanic 第一条的 combat。
     function syncAnchorCombat(ctx) {
-        var genre = ctx.sel.genre && ctx.sel.genre[0];
-        if (!genre) return;
+        var mechanic = ctx.sel.mechanic && ctx.sel.mechanic[0];
         var anchor = {};
-        mergeTags(anchor, genre.combat);
+        if (mechanic) mergeTags(anchor, mechanic.combat);
         ctx.anchorCombat = anchor;
     }
 
@@ -503,29 +504,22 @@ window.GIG = window.GIG || {};
     // 它不约束输入设备、乐趣来源与体量这些与空间无关的轴，所以只有这三条轴跟空间形态。
     var SPACEFORM_ANCHOR_AXES = { mechanic: true, level: true, control: true };
     // 重抽 spaceform 后按新空间锚点复核的三条轴，顺序固定：机制先，关卡与操控后。
-    // 这三条轴的空间锚点被 spaceform 替换，其余轴仍跟主类型，不在复核范围。
+    // 这三条轴的空间锚点由空间形态提供，其余轴没有空间锚点，也不在复核范围。
     var SPACEFORM_RECHECK_AXES = ['mechanic', 'level', 'control'];
 
     function spaceAnchor(ctx) {
-        // 按当前轴选锚点：动作与空间实体类轴跟空间形态，其余轴跟主类型
+        // 只有机制、关卡、操控三条轴受空间硬兼容过滤，锚点来自空间形态；
+        // 其余轴返回空对象即不过滤。玩法类型的 space 是成品参照的属性，不再当兜底锚点。
         if (SPACEFORM_ANCHOR_AXES[ctx.currentAxisKey]
             && ctx.anchorSpaceForm && Object.keys(ctx.anchorSpaceForm).length > 0) {
             return ctx.anchorSpaceForm;
         }
-        if (ctx.anchorSpace && Object.keys(ctx.anchorSpace).length > 0) return ctx.anchorSpace;
-        return ctx.usedSpace;
+        return {};
     }
 
-    // 空间锚点同时维护两个：anchorSpace 取主类型玩法类型的 space，
-    // anchorSpaceForm 取已选 spaceform 词条的 space，没抽出时置为空对象。
-    // 哪条轴用哪一个由 spaceAnchor 按轴决定。
+    // 空间锚点只维护一份：anchorSpaceForm 取已选 spaceform 词条的 space，没抽出时置为空对象。
+    // 主类型的 space 锚点不再被任何地方读取，已随 spaceAnchor 的改动删掉。
     function syncAnchorSpace(ctx) {
-        var genre = ctx.sel.genre && ctx.sel.genre[0];
-        if (genre) {
-            var anchor = {};
-            mergeTags(anchor, genre.space);
-            ctx.anchorSpace = anchor;
-        }
         var spaceform = ctx.sel.spaceform && ctx.sel.spaceform[0];
         ctx.anchorSpaceForm = {};
         if (spaceform) mergeTags(ctx.anchorSpaceForm, spaceform.space);
@@ -705,11 +699,8 @@ window.GIG = window.GIG || {};
             }
             var primary = chooseOne(pool, refs, [], ctx);
             if (!primary) return [];
-            ctx.anchorCombat = {};
-            mergeTags(ctx.anchorCombat, primary.combat);
-            ctx.anchorSpace = {};
-            mergeTags(ctx.anchorSpace, primary.space);
-            // 两条玩法类型之间不要求 combat 与 space 交集，后续轴才与主类型的并集求交
+            // 两条玩法类型之间不要求 combat 与 space 交集；副类型与主类型都只作参照，不设锚点。
+            // 后续轴的 combat 锚点由机制第一条给出，见 syncAnchorCombat。
             var secondary = chooseOne(pool, refs, [primary.name], ctx, true);
             if (!secondary) {
                 var fallback = chooseOne(pool, refs, [primary.name], ctx);
@@ -960,7 +951,6 @@ window.GIG = window.GIG || {};
             usedCombat: {},
             anchorCombat: {},
             usedSpace: {},
-            anchorSpace: {},
             anchorSpaceForm: {},
             currentAxisKey: null,
             pending: {},
@@ -1010,13 +1000,10 @@ window.GIG = window.GIG || {};
                 ctx.counters.degradedByAxis[key] = (ctx.counters.degradedByAxis[key] || 0) + degraded;
             }
             if (picks.length) ctx.sel[key] = picks;
-            // 主类型刚落定就同步 combat 与 space 锚点，单抽与双抽都要覆盖
-            if (key === 'genre') {
-                syncAnchorCombat(ctx);
-                syncAnchorSpace(ctx);
-            }
             // 空间形态落定后，空间锚点改由它的 space 属性决定
             if (key === 'spaceform') syncAnchorSpace(ctx);
+            // 机制落定后 combat 锚点才有来源；机制之后的轴（循环、目标、关卡、操控等）都读它
+            if (key === 'mechanic') syncAnchorCombat(ctx);
         });
     }
 
@@ -1111,11 +1098,12 @@ window.GIG = window.GIG || {};
         if (!key || !ctx.axisMap[key]) return null;
         if (ctx.order.indexOf(key) === -1) return null;
         if (opts.lockedKeys && opts.lockedKeys.has && opts.lockedKeys.has(key)) return null;
-        // 锚点先于重抽同步：redrawAxis 里的 chooseOne 读主类型锚点，此时 ctx.sel 还是重抽前的选区。
+        // 锚点先于重抽同步：redrawAxis 里的 chooseOne 读已抽出的机制与空间形态，此时 ctx.sel 还是重抽前的选区。
         // 重抽之后再同步会让这一次重抽按空锚点退化到全部已选的并集过滤。
         syncAnchorCombat(ctx);
         syncAnchorSpace(ctx);
         if (ctx.sel[key]) redrawAxis(key, ctx);
+        // 重抽的就是机制或空间形态时，锚点必须在这里换成新值，后面的修复流程才读得到
         syncAnchorCombat(ctx);
         syncAnchorSpace(ctx);
         // 空间形态换了，按旧形态抽出的机制、关卡、操控要跟着复核；其余轴不受影响。

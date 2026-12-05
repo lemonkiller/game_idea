@@ -129,14 +129,57 @@ window.GIG = window.GIG || {};
         // 第一章
         // -----------------------------------------------------------------
         var ch1 = [];
-        if (primary) {
-            var concept = '这是一款以「' + primary.name + '」为核心玩法的游戏';
-            if (secondary) concept += '，混搭「' + secondary.name + '」作为副类型';
-            if (era) concept += '，故事发生在「' + era.name + '」';
-            if (subject) concept += '，题材聚焦「' + subject.name + '」';
-            concept += '。';
-            ch1.push(concept);
+        // 主张层：只放独立抽出的元素，一个成品类型名称都不出现。
+        // 槽位缺失时删掉对应分句，不补词；缺副类型不影响这一层。
+        var claim = [];
+        var firstClause = [];
+        if (control) firstClause.push('玩家操作「' + control.name + '」');
+        if (era) firstClause.push('在「' + era.name + '」');
+        if (time) firstClause.push('时间按「' + time.name + '」');
+        if (spaceform) firstClause.push('画面是「' + spaceform.name + '」');
+        if (firstClause.length) claim.push(firstClause.join('，'));
+        var coreMechanic = null;
+        var supportMechanic = null;
+        mechanics.forEach(function (item) {
+            if (!coreMechanic && item.weight === 'core') coreMechanic = item;
+            if (!supportMechanic && item.weight === 'support') supportMechanic = item;
+        });
+        if (!coreMechanic) coreMechanic = mechanics[0] || null;
+        if (coreMechanic) {
+            var repeatClause = '反复做「' + coreMechanic.name + '」';
+            if (supportMechanic) repeatClause += '与「' + supportMechanic.name + '」';
+            claim.push(repeatClause);
         }
+        var placeClause = [];
+        if (level) placeClause.push('空间用「' + level.name + '」');
+        if (view) placeClause.push('镜头用「' + view.name + '」');
+        if (placeClause.length) claim.push(placeClause.join('，'));
+        if (goal) claim.push('要做的是「' + goal.name + '」');
+        if (claim.length) ch1.push(claim.join('；') + '。');
+
+        // 原型参照层：成品名只用于对照，混搭方式用 interlock 的结果，ref 缺失时删掉对应分句。
+        if (primary) {
+            var reference = '原型参照：' + primary.name;
+            if (secondary) {
+                reference += '与' + secondary.name;
+                if (interlock) reference += '，混搭方式是' + interlock.mode + '：' + interlock.detail;
+            }
+            var marketRefs = [];
+            if (primary.ref) marketRefs.push(primary.ref);
+            if (secondary && secondary.ref) marketRefs.push(secondary.ref);
+            if (subject && subject.ref) marketRefs.push(subject.ref);
+            if (marketRefs.length) reference = reference.replace(/。$/, '') + '。市面参照：' + marketRefs.join('；');
+            ch1.push('');
+            ch1.push(sentence(reference));
+            ch1.push('这一层的名称只用于对照，不作为本作定义。');
+        }
+
+        // 风险声明层：固定文本，紧跟参照层，一个字都不改
+        ch1.push('');
+        ch1.push('以上要素由独立抽取得出。实现时若两处要求互斥，以机制与空间形态为准，删去冲突方；不要为了保住原型参照而改动已定的时间与空间。');
+
+        // 条目部分：与三层分开排，成品定义与市场参照落在参照层之后，不与主张层混排
+        ch1.push('');
         if (primary && primary.plain) ch1.push('- **这是什么**：' + primary.plain + '。');
         if (secondary && secondary.plain) ch1.push('- **副类型提供什么**：' + secondary.plain + '。');
         if (hook) ch1.push('- **故事钩子**：' + hook.name + '。' + sentence(hook.desc));
@@ -152,7 +195,8 @@ window.GIG = window.GIG || {};
         // -----------------------------------------------------------------
         var ch2 = [];
         if (primary) {
-            ch2.push('### 主类型：' + primary.name);
+            ch2.push('### 原型参照：' + primary.name);
+            ch2.push('这一节是对照，不是本作定义。');
             ch2.push(sentence(primary.desc) + (primary.ref ? '（参照：' + primary.ref + '）' : ''));
         }
         // 结构轴小节：轴未抽到或数据缺失时整节省略
@@ -168,12 +212,12 @@ window.GIG = window.GIG || {};
         }
         if (secondary && interlock) {
             ch2.push('');
-            ch2.push('### 混搭咬合：' + interlock.mode);
+            ch2.push('### 参照之间的咬合：' + interlock.mode);
             ch2.push('副类型「' + secondary.name + '」：' + sentence(secondary.desc));
             ch2.push('咬合方式按' + interlock.rule + '定为' + interlock.mode + '。' + interlock.detail);
         } else if (secondary) {
             ch2.push('');
-            ch2.push('### 副类型：' + secondary.name);
+            ch2.push('### 副参照：' + secondary.name);
             ch2.push(sentence(secondary.desc));
         }
         if (mechanics.length) {

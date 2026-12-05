@@ -79,7 +79,8 @@ var STUB_ATTRS = {
 
 function stubEntry(axis, axisIndex, i) {
     var entry = {
-        name: STUB_NAMES[i],
+        // 名称带轴序号：三层校验要断言主张层不含任何 genre 词条名称，各轴同名会让这条断言失去意义
+        name: STUB_NAMES[i] + axisIndex,
         plain: STUB_PLAIN,
         desc: STUB_DESC,
         pace: [STUB_ATTRS.pace[i % 3]],
@@ -675,15 +676,171 @@ function checkSectionPool(GIG, stats, axisKey, sectionLabel) {
     });
 }
 
-function checkPrompt(GIG, stats) {
-    if (!stats.sample) {
-        fail('没有可用的生成结果，无法校验提示词模板');
+// ---------------------------------------------------------------------
+// 提示词：第一章三层，第二章参照小节
+// ---------------------------------------------------------------------
+// 固定文本与 app/prompt.js 的实现逐字对齐，任何一侧改动都要同步另一侧
+var RISK_STATEMENT = '以上要素由独立抽取得出。实现时若两处要求互斥，以机制与空间形态为准，删去冲突方；不要为了保住原型参照而改动已定的时间与空间。';
+var REF_LAYER_NOTE = '这一层的名称只用于对照，不作为本作定义。';
+var REF_LAYER_MARK = '原型参照：';
+var CLAIM_AXES = ['control', 'era', 'time', 'spaceform', 'goal'];
+
+// 全部轴启用的生成：默认启用的那套少了 business 与 players，三层校验要的是全量现场
+function generateAllAxes(GIG, data, rand) {
+    var enabled = new Set(GIG.axes.map(function (axis) { return axis.key; }));
+    return GIG.engine.generate({
+        axes: GIG.axes,
+        data: data,
+        enabledKeys: enabled,
+        lockedKeys: new Set(),
+        exclusions: GIG.tagExclusions,
+        rand: rand
+    });
+}
+
+// 基础校验用的单次全轴生成：样例数据偶尔终局修复后仍残留冲突，最多换五个种子取第一个可用的
+function generateAllAxesOnce(GIG, data, seed) {
+    for (var attempt = 0; attempt < 5; attempt++) {
+        var result = generateAllAxes(GIG, data, mulberry32(seed + attempt));
+        if (result && result.sel && result.trace && result.trace.ok) return result;
+    }
+    return null;
+}
+
+// 第一章正文：去掉章标题，截到第二章标题之前
+function chapterOneBody(doc, GIG) {
+    var afterFirst = doc.split(GIG.prompt.CHAPTER_TITLES[0])[1] || '';
+    return afterFirst.split(GIG.prompt.CHAPTER_TITLES[1])[0] || '';
+}
+
+// 三层切分：第一个「原型参照：」之前是主张层，固定风险声明之前是参照层，固定句本身是第三层
+function splitThreeLayers(ch1) {
+    var claimEnd = ch1.indexOf(REF_LAYER_MARK);
+    if (claimEnd === -1) return null;
+    var riskAt = ch1.indexOf(RISK_STATEMENT);
+    return {
+        claim: ch1.slice(0, claimEnd),
+        ref: riskAt === -1 ? ch1.slice(claimEnd) : ch1.slice(claimEnd, riskAt),
+        risk: riskAt === -1 ? '' : RISK_STATEMENT
+    };
+}
+
+// 主张层：抽中的五条轴名称必须都在场，任何一条 genre 词条名称都不许出现
+function checkClaimLayer(sel, claim, genreNames, where) {
+    CLAIM_AXES.forEach(function (key) {
+        var item = (sel[key] || [])[0];
+        if (!item) {
+            fail(where + '缺少 ' + key + ' 轴，无法校验主张层');
+            return;
+        }
+        if (claim.indexOf(item.name) === -1) fail(where + '主张层缺少 ' + key + ' 轴名称：' + item.name);
+    });
+    genreNames.forEach(function (name) {
+        if (claim.indexOf(name) !== -1) fail(where + '主张层出现了 genre 词条名称：' + name);
+    });
+}
+
+// 原型参照小节逐条核对：真实词库里每条 genre 词条各编译一次，样例模式只用抽中那几条
+function checkReferenceSections(GIG, stats, data) {
+    var base = stats.sample.sel;
+    var pool = (!STUB && GIG.data && Array.isArray(GIG.data.genre) && GIG.data.genre.length)
+        ? GIG.data.genre
+        : (base.genre || []);
+    // 双抽用例的来源：样例模式下抽中那条可能只有一条，退回样例词库取前两条
+    var pairPool = pool.length >= 2 ? pool : ((data && data.genre) || []);
+    if (pool.length === 0) {
+        fail('没有可用的 genre 词条，无法校验原型参照小节');
         return;
     }
-    var doc = GIG.prompt.compile(stats.sample.sel, { interlock: stats.sample.trace.interlock });
+    pool.forEach(function (item) {
+        var sel = {};
+        Object.keys(base).forEach(function (key) { sel[key] = base[key]; });
+        sel.genre = [item];
+        var doc = GIG.prompt.compile(sel, { interlock: null });
+        var ch2 = doc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
+        var line = '### 原型参照：' + item.name;
+        if (ch2.indexOf(line) === -1) {
+            fail('提示词第二章缺少原型参照小节：' + item.name);
+            return;
+        }
+        var body = (ch2.split(line)[1] || '').split('\n### ')[0];
+        if (body.indexOf(item.desc) === -1) {
+            fail('提示词第二章原型参照小节内容与词条不一致：' + item.name);
+        }
+    });
+
+    // 副参照与咬合小节：从词库取前两条 genre 造一次双抽。
+    // 有咬合方式时提示词只出「参照之间的咬合」，没有咬合时只出「副参照」，两种分支都要核到。
+    if (pairPool.length < 2) return;
+    var pairSel = {};
+    Object.keys(base).forEach(function (key) { pairSel[key] = base[key]; });
+    pairSel.genre = [pairPool[0], pairPool[1]];
+    var interlock = GIG.engine.decideInterlock(pairPool[0], pairPool[1]);
+    if (interlock) {
+        var pairDoc = GIG.prompt.compile(pairSel, { interlock: interlock });
+        var pairCh2 = pairDoc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
+        if (pairCh2.indexOf('### 参照之间的咬合：' + interlock.mode) === -1) {
+            fail('提示词第二章缺少参照咬合小节：' + interlock.mode);
+        }
+    }
+    var secondaryDoc = GIG.prompt.compile(pairSel, { interlock: null });
+    var secondaryCh2 = secondaryDoc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
+    if (secondaryCh2.indexOf('### 副参照：' + pairPool[1].name) === -1) {
+        fail('提示词第二章缺少副参照小节：' + pairPool[1].name);
+    }
+}
+
+function checkPrompt(GIG, stats, data) {
+    if (!stats.sample) {
+        fail('没有可用的生成结果，无法校验提示词模板');
+        return null;
+    }
+    // 基础校验用全部轴启用的单次生成，不用默认启用那套轴
+    var all = generateAllAxesOnce(GIG, data, 20261205);
+    if (!all) {
+        fail('全部轴启用的单次生成不可用，无法校验提示词三层结构');
+        return null;
+    }
+    var doc = GIG.prompt.compile(all.sel, { interlock: all.trace.interlock });
     GIG.prompt.CHAPTER_TITLES.forEach(function (title) {
         if (doc.indexOf(title) === -1) fail('提示词缺少章节：' + title);
     });
+
+    var genreNames = (data.genre || []).map(function (item) { return item.name; });
+    var ch1 = chapterOneBody(doc, GIG);
+    var layers = splitThreeLayers(ch1);
+    if (!layers) {
+        fail('提示词第一章缺少参照层，找不到「原型参照：」');
+    } else {
+        checkClaimLayer(all.sel, layers.claim, genreNames, '提示词第一章');
+        var primary = (all.sel.genre || [])[0];
+        if (primary) {
+            if (layers.ref.indexOf(primary.name) === -1) fail('提示词参照层缺少主类型名称：' + primary.name);
+            if (primary.ref && layers.ref.indexOf(primary.ref) === -1) fail('提示词参照层缺少主类型 ref：' + primary.ref);
+        }
+        if (layers.ref.indexOf(REF_LAYER_NOTE) === -1) fail('提示词参照层缺少固定说明：' + REF_LAYER_NOTE);
+        if (layers.risk.indexOf(RISK_STATEMENT) === -1) fail('提示词第一章缺少固定风险声明，或与原文不一致');
+    }
+
+    // 真实词库再跑 200 次全轴生成复核主张层两条，避免只对单个样例成立
+    if (!STUB) {
+        var rand = mulberry32(20261206);
+        for (var i = 0; i < 200; i++) {
+            var run = generateAllAxes(GIG, data, rand);
+            if (!run || !run.sel || !run.trace || !run.trace.ok) {
+                fail('第 ' + (i + 1) + ' 次全轴生成不可用，无法复核主张层');
+                continue;
+            }
+            var runDoc = GIG.prompt.compile(run.sel, { interlock: run.trace.interlock });
+            var runLayers = splitThreeLayers(chapterOneBody(runDoc, GIG));
+            if (!runLayers) {
+                fail('第 ' + (i + 1) + ' 次全轴生成的提示词第一章缺少参照层');
+                continue;
+            }
+            checkClaimLayer(run.sel, runLayers.claim, genreNames, '第 ' + (i + 1) + ' 次全轴生成');
+        }
+    }
+
     // 操控粒度小节逐条核对：真实词库里十六条各编译一次提示词，样例模式只用抽中那条
     var controlPool = (GIG.data && Array.isArray(GIG.data.control) && GIG.data.control.length)
         ? GIG.data.control
@@ -704,12 +861,13 @@ function checkPrompt(GIG, stats) {
             fail('提示词第二章操控粒度小节内容与词条不一致：' + controlItem.name);
         }
     });
+    checkReferenceSections(GIG, stats, data);
     checkSectionPool(GIG, stats, 'time', '时间结构');
     checkSectionPool(GIG, stats, 'spaceform', '空间形态');
     if (doc.indexOf('秒级循环') === -1) fail('提示词第二章缺少秒级循环');
     if (doc.indexOf('分钟级循环') === -1) fail('提示词第二章缺少分钟级循环');
     if (doc.indexOf('小时级循环') === -1) fail('提示词第二章缺少小时级循环');
-    if (stats.sample.sel.limit && doc.indexOf('必须绕开的限制') === -1) fail('提示词第五章缺少必须绕开的限制');
+    if (all.sel.limit && doc.indexOf('必须绕开的限制') === -1) fail('提示词第五章缺少必须绕开的限制');
     if (doc.indexOf('- [ ]') === -1) fail('提示词第六章缺少可勾选验收标准');
     var criteria = doc.split('- [ ]').length - 1;
     if (criteria < 3) fail('提示词第六章验收标准少于三条，实际 ' + criteria);
@@ -773,7 +931,7 @@ function main() {
     console.log('生成完成：' + RUNS + ' 次，残留冲突 ' + stats.residual + ' 次，抛异常 ' + stats.exceptions + ' 次，抽中词条 ' + stats.picksTotal + ' 条次');
     printDistribution(GIG, stats);
 
-    var doc = checkPrompt(GIG, stats);
+    var doc = checkPrompt(GIG, stats, data);
     if (doc) {
         console.log('提示词字数：' + doc.length + '，章节数：' + GIG.prompt.CHAPTER_TITLES.length);
     }
