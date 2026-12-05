@@ -11,21 +11,21 @@ window.GIG.data.mechanic = [
     plain: '角色在半空中再起跳一次，跳跃距离延长一段',
     desc: '按下跳跃键在空中追加一次起跳，纵向速度重置，横向速度保留，落地后才可再触发',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '空中冲刺',
     plain: '角色腾空时向前冲一段，用来跨越缺口或拉开距离',
     desc: '空中按下冲刺键获得一次水平位移，位移期间免疫击退，落地前不能再次触发',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '钩索摆荡',
     plain: '向锚点抛出钩索，把角色拉过去并借摆动加速',
     desc: '玩家选择锚点后钩索牵引角色做弧线运动，松手时机决定落点与速度，空挥有硬直惩罚',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '贴墙攀爬',
@@ -46,14 +46,14 @@ window.GIG.data.mechanic = [
     plain: '角色靠惯性在地面滑行，转向与刹车都要提前预判',
     desc: '滑行中速度按帧衰减，加速靠坡度与助跑，刹车消耗滑行距离，撞墙会失去全部速度',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '掩体侧身探头',
     plain: '角色贴着掩体横向移动，探出半个身子才能开火',
     desc: '贴住掩体后按方向键决定探出侧，探身期间受击面积变大，缩回可躲开直线火力',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '蹲行潜行',
@@ -67,14 +67,14 @@ window.GIG.data.mechanic = [
     plain: '向指定方向翻滚一段距离，其间不受任何伤害',
     desc: '翻滚提供数帧无敌时间与位移，消耗体力，连续翻滚收益递减，结束后有起身硬直',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '精确落点跳跃',
     plain: '跳跃距离固定，落点要提前算准，偏差一格即失败',
     desc: '起跳速度与重力写死，玩家只能靠起跳时机与方向修正落点，落地偏差超过一格即坠落',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '传送门放置',
@@ -95,7 +95,7 @@ window.GIG.data.mechanic = [
     plain: '玩家操控载具而不是角色，速度与转向由车辆决定',
     desc: '载具提供速度与耐久两套数值，油门与转向按物理模拟结算，翻车要重新上车',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '走位绕背',
@@ -130,7 +130,7 @@ window.GIG.data.mechanic = [
     plain: '场景里的弹跳装置把角色按固定方向弹射出去',
     desc: '弹跳板给出固定初速与方向，连续踩中多个弹跳板可以叠加高度，落点由玩家微调',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '潜水与氧气',
@@ -151,35 +151,35 @@ window.GIG.data.mechanic = [
     plain: '玩家点选目的地，角色自己走过去，途中遇敌停下',
     desc: '寻路按地图连通性计算路径，遇障碍绕行，遇敌进入战斗，离线时按固定速度推演',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '蹬墙连跳',
     plain: '角色在两面对立墙面之间来回蹬跳，持续向上攀升',
     desc: '贴墙瞬间可再起跳一次，两次蹬墙之间需换另一面墙，高度衰减限制无限攀升',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '瞄准与散布控制',
     plain: '准星指哪打哪，移动、转向与开镜各自改变这一枪能打多准',
     desc: '命中交给准星判定，转向速度与开镜状态影响精度，移动中射击散布扩大，需要控制开火节奏',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '手动换弹节奏',
     plain: '打空弹匣后要手动换弹，换弹的时机决定生死',
     desc: '换弹分阶段，中途打断要重新开始，余弹未空时换弹保留一发，弹匣容量限制连续输出',
     group: 'movement', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '双摇杆移动射击',
     plain: '一个摇杆控制走位，另一个摇杆控制射击方向',
     desc: '移动与射击方向分离，角色可以边退边打，射击有射速与散布，走位空间就是生存资源',
     group: 'movement', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
 
   // 战斗与伤害 30
@@ -188,7 +188,7 @@ window.GIG.data.mechanic = [
     plain: '在敌人攻击命中前的数帧窗口里格挡，把伤害弹回去',
     desc: '按下格挡键后有几帧判定窗口，命中窗口内攻击则弹开并造成硬直，提前或延后都吃满伤害',
     group: 'combat', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '盾牌格挡',
@@ -209,7 +209,7 @@ window.GIG.data.mechanic = [
     plain: '按住攻击键积攒力度，松手打出一次高伤攻击',
     desc: '蓄力分若干档，档位越高伤害与破防越强，蓄力期间无法移动，被打断则失去积累',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '部位破坏',
@@ -223,14 +223,14 @@ window.GIG.data.mechanic = [
     plain: '敌人进入虚弱状态后，玩家可以贴上去一击结束',
     desc: '虚弱状态给出可处决窗口，处决期间无敌并回血，处决动作对站位有方向要求',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '弹幕闪避',
     plain: '屏幕被飞行物铺满，玩家只能在弹幕缝隙里穿行',
     desc: '弹幕按固定图案循环发射，判定位移小于视觉体积，擦弹可获得分数与技能能量',
     group: 'combat', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '仇恨牵引',
@@ -265,7 +265,7 @@ window.GIG.data.mechanic = [
     plain: '玩家随身携带多把武器，按键立即换成另一把',
     desc: '武器各有攻击距离与节奏，切换有前摇，换武器可以取消后摇并接上新的连段',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '弱点狙击',
@@ -279,14 +279,14 @@ window.GIG.data.mechanic = [
     plain: '子弹飞行需要时间，打移动目标要留出提前量',
     desc: '弹丸按速度与重力飞行，命中判定沿弹道结算，远距离需要抬高准星，风偏改变落点',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '掩体交火',
     plain: '双方隔着掩体对射，靠换位与火力压制向前推进',
     desc: '掩体提供减伤与遮挡，压制火力迫使对方缩回，换掩体需要冲刺窗口，掩体会被打掉',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '召唤物协同',
@@ -328,14 +328,14 @@ window.GIG.data.mechanic = [
     plain: '挨打后出现一段窗口，此时打回去能补回血量',
     desc: '受伤后短暂开启回复状态，此期间命中敌人回血，窗口结束后按未命中比例扣除',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '前摇读招',
     plain: '敌人的每次攻击都有准备动作，玩家据此应对',
     desc: '攻击前摇与命中判定分离，前摇动作给出方向与类型提示，玩家据此选择闪避或格挡',
     group: 'combat', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '阵型站位',
@@ -349,7 +349,7 @@ window.GIG.data.mechanic = [
     plain: '两位对手在封闭场地里一对一，直到一方倒地',
     desc: '场地封闭且无补给，血量与资源公开，出招不必等对面走完，拉开距离后站位重置',
     group: 'combat', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '群体围杀',
@@ -363,14 +363,14 @@ window.GIG.data.mechanic = [
     plain: '连射时枪口持续上跳，玩家要向下拖准星抵消',
     desc: '每发子弹产生固定后坐力，连射累积偏移，停火后回落，配件改变后坐力曲线',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '陷阱布置',
     plain: '玩家提前在路线上放陷阱，等敌人自己踩上去',
     desc: '陷阱有布置时间与触发范围，数量受携带上限限制，敌人发现后会绕开',
     group: 'combat', weight: 'support',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '血量分段',
@@ -391,7 +391,7 @@ window.GIG.data.mechanic = [
     plain: '队伍按设定自己打，玩家只在关卡间调整配置',
     desc: '战斗按速度与技能优先级自动结算，玩家预设战术条件，可在关键节点临时接管改指令',
     group: 'combat', weight: 'core',
-    tags: []
+    tags: ['pace_wait']
   },
 
   // 资源与经济 30
@@ -789,21 +789,21 @@ window.GIG.data.mechanic = [
     plain: '谁能先动由速度与状态算出，插队会打乱后面所有人的次序',
     desc: '插入行动会改变后面所有人的次序，当前是谁就只能操作谁，可以跳过，跳过后不回补',
     group: 'time', weight: 'core',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '行动点数',
     plain: '每次刷新给固定点数，移动与攻击各自消耗点数',
     desc: '每次刷新回满点数，不同动作消耗不等，未用点数不保留，点数上限靠装备与增益提升',
     group: 'time', weight: 'core',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '指令排队下达',
     plain: '战况持续推进，玩家随时把指令排进队列，系统按序执行',
     desc: '指令带延迟生效，玩家一次排好几条路径与目标，队列按先后执行，队列长度有上限',
     group: 'time', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '倒计时压力',
@@ -817,7 +817,7 @@ window.GIG.data.mechanic = [
     plain: '所有人的动作排在一条时间轴上，按时序结算',
     desc: '每个动作占一段时间轴，速度决定长度，中途可以被打断，插入技能把后续动作往后推',
     group: 'time', weight: 'core',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '昼夜轮换',
@@ -845,14 +845,14 @@ window.GIG.data.mechanic = [
     plain: '开打之前把站位与初始目标摆好，这些设定决定第一波接触的成败',
     desc: '摆位阶段没有干扰，开局后中途可以重新调整一次，调整窗口很短，对面同时静止',
     group: 'time', weight: 'support',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '慢动作瞄准',
     plain: '按住键进入慢动作，用更长的时间完成一次精瞄',
     desc: '慢动作期间敌人与子弹同步变慢，玩家转向不受影响，持续时间有限，冷却很长',
     group: 'time', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '时间回溯',
@@ -901,14 +901,14 @@ window.GIG.data.mechanic = [
     plain: '同一段时间里所有人的移动一起结算，撞到同一个位置按规则判定',
     desc: '同段内的移动同时生效，目标格被同时占用时按速度与体积判定，结果对所有人同时生效',
     group: 'time', weight: 'support',
-    tags: []
+    tags: ['pace_wait']
   },
   {
     name: '多线调度指挥',
     plain: '同一时刻给几处战场分别指派目标，玩家决定哪一处先拿到资源',
     desc: '几处战场并行推进，玩家随时改派各自的目标，改派不消耗资源，手速决定同时管几处',
     group: 'time', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
 
   // 空间与关卡交互 25
@@ -1008,7 +1008,7 @@ window.GIG.data.mechanic = [
     plain: '平台按固定路线来回移动，玩家要踩准上下时机',
     desc: '平台有周期与速度，站上去会跟着位移，被夹到会受伤，部分平台由开关控制',
     group: 'space', weight: 'support',
-    tags: []
+    tags: ['pace_real']
   },
   {
     name: '破墙开新路',
@@ -1199,7 +1199,7 @@ window.GIG.data.mechanic = [
     plain: '两人分别控制同一角色的两半，动作必须合上',
     desc: '一个角色拆成两个可动部件，两名玩家的输入同时生效，动作不同步就互相拖累',
     group: 'social', weight: 'core',
-    tags: ['local']
+    tags: ['local', 'pace_real']
   },
   {
     name: '师徒与传承',

@@ -240,6 +240,13 @@ window.GIG.data = window.GIG.data || {};
             { tag: 'dev_wheel', label: '方向盘' },
             { tag: 'dev_voice', label: '语音' },
             { tag: 'dev_panel', label: '打击面板' }
+        ] },
+        // 干预时点：同一份文档里玩家是逐帧给出输入，还是世界在玩家不输入时静止或由系统结算。
+        // 单值族，两取值族内互斥由 engine 的 familyExclusionPairs 生成，不写进 TAG_EXCLUSIONS。
+        // 只由 control、time、loop、avatar、mechanic 五条轴声明，文案不断言干预时点的词条留空。
+        { id: 'pace', label: '干预时点', singleValue: true, tags: [
+            { tag: 'pace_real', label: '实时输入' },
+            { tag: 'pace_wait', label: '非实时输入' }
         ] }
     ];
 
@@ -267,7 +274,8 @@ window.GIG.data = window.GIG.data || {};
         ['dev_vr', 'dev_touch'],
         ['dev_mobile', 'dev_lightgun'],
         ['dev_mobile', 'dev_wheel'],
-        ['dev_mobile', 'dev_panel']
+        ['dev_mobile', 'dev_panel'],
+        ['dev_mobile', 'dev_pointer']
     ];
 
     var TAG_EXCLUSION_REASONS = {
@@ -278,7 +286,8 @@ window.GIG.data = window.GIG.data || {};
         'dev_touch|dev_vr': '头显里没有可触的屏，戴着它时双手在握持控制器',
         'dev_lightgun|dev_mobile': '手机与掌上没有光枪接口，也没有可供指向的固定屏幕',
         'dev_mobile|dev_wheel': '手机与掌上接不了方向盘与踏板',
-        'dev_mobile|dev_panel': '手机与掌上接不了打击面板'
+        'dev_mobile|dev_panel': '手机与掌上接不了打击面板',
+        'dev_mobile|dev_pointer': '手机与掌上没有鼠标等指针设备的接口'
     };
 
     // 理由表的键统一成字典序，查询方只需 pair.slice().sort().join('|')

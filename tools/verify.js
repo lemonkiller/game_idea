@@ -25,8 +25,11 @@ var untaggedEntries = 0;
 // 规模从轴定义派生，不写死数字：轴数取 GIG.axes.length，词条总数取各轴 target 之和，data 文件数取轴数
 var AXIS_ROLE_TOTAL = { skeleton: 10, flavor: 14, boundary: 5 };
 var INPUT_ENTRY_COUNT = 12;
-// 标记族只剩两族：社交形态与设备形态。内容尺度、操作强度、生产规模三族已整体删除
-var EXPECTED_FAMILY_IDS = ['social', 'device'];
+// 标记族只剩三族：社交形态、设备形态与干预时点。内容尺度、操作强度、生产规模三族已整体删除
+var EXPECTED_FAMILY_IDS = ['social', 'device', 'pace'];
+// pace 族的全部取值；只允许出现在这五条轴，mechanic 轴按同一判据标注
+var PACE_TAGS = ['pace_real', 'pace_wait'];
+var PACE_FAMILY_AXES = ['control', 'time', 'loop', 'avatar', 'mechanic'];
 var SOCIAL_TAG_COUNT = 5;
 var DEVICE_TAG_COUNT = 13;
 // 一条词条只允许这些字段：名称、说明、标记、自述排斥与依赖、机制权重、分组，以及 loop 轴的三句循环描述
@@ -191,7 +194,7 @@ var REQUIRED_DEVICE_TAGS = ['dev_pointer', 'dev_keys', 'dev_pad', 'dev_touch', '
     'dev_lightgun', 'dev_wheel', 'dev_voice', 'dev_panel'];
 // device 族允许携带该族标记的轴：平台轴声明硬件，输入轴声明这套操作需要的接口
 var DEVICE_FAMILY_AXES = ['platform', 'input'];
-// 互斥表必须恰好八对：四对硬件矛盾，四对人数矛盾。体量不进互斥表
+// 互斥表必须恰好九对：五对硬件矛盾，四对人数矛盾。体量不进互斥表；pace 族内互斥由代码生成，不进此表
 var REQUIRED_EXCLUSIONS = [
     ['solo', 'online'],
     ['solo', 'competitive'],
@@ -200,7 +203,8 @@ var REQUIRED_EXCLUSIONS = [
     ['dev_vr', 'dev_touch'],
     ['dev_mobile', 'dev_lightgun'],
     ['dev_mobile', 'dev_wheel'],
-    ['dev_mobile', 'dev_panel']
+    ['dev_mobile', 'dev_panel'],
+    ['dev_mobile', 'dev_pointer']
 ];
 
 function checkTagTable(GIG) {
@@ -223,7 +227,7 @@ function checkTagTable(GIG) {
     });
     familyIds.forEach(function (id) {
         if (EXPECTED_FAMILY_IDS.indexOf(id) === -1) {
-            fail('标记族只剩 ' + EXPECTED_FAMILY_IDS.join(' 与 ') + ' 两族，多出 ' + id + ' 族：内容尺度、操作强度、生产规模三族已整体删除');
+            fail('标记族只剩 ' + EXPECTED_FAMILY_IDS.join('、') + ' 三族，多出 ' + id + ' 族：内容尺度、操作强度、生产规模三族已整体删除');
         }
     });
     if (familyIds.length !== EXPECTED_FAMILY_IDS.length) {
@@ -290,6 +294,29 @@ function checkTagTable(GIG) {
             }
         });
     }
+
+    var paceFamily = familyById.pace;
+    if (!paceFamily) {
+        fail('标记词表缺少 pace 族');
+    } else {
+        if (paceFamily.singleValue !== true) {
+            fail('pace 族必须标 singleValue：两个取值描述同一件事，族内互斥由代码生成');
+        }
+        var paceTagNames = (paceFamily.tags || []).map(function (t) { return t.tag; });
+        if (paceTagNames.slice().sort().join('|') !== PACE_TAGS.slice().sort().join('|')) {
+            fail('pace 族取值只能是 ' + PACE_TAGS.join(' 与 ') + '，实际：' + paceTagNames.join('、'));
+        }
+        PACE_FAMILY_AXES.forEach(function (axisKey) {
+            if ((TAG_OWNERSHIP.pace || []).indexOf(axisKey) === -1) {
+                fail('pace 族的声明轴归属缺少 ' + axisKey + ' 轴');
+            }
+        });
+        exclusions.forEach(function (pair) {
+            if (PACE_TAGS.indexOf(pair[0]) !== -1 && PACE_TAGS.indexOf(pair[1]) !== -1) {
+                fail('pace 族内互斥由 familyExclusionPairs 生成，不许写进互斥表：' + pair.join(' 与 '));
+            }
+        });
+    }
 }
 
 // 标记归属：设备形态由平台轴与输入轴共同声明。时间结构与空间形态已成独立轴，不再用标记表达
@@ -298,7 +325,8 @@ var SOCIAL_FAMILY_AXES = ['audience', 'avatar', 'cast', 'curve', 'domain', 'fun'
     'loop', 'mechanic', 'opposition', 'players', 'stages', 'stakes', 'storydelivery', 'view'];
 var TAG_OWNERSHIP = {
     social: SOCIAL_FAMILY_AXES,
-    device: ['platform', 'input']
+    device: ['platform', 'input'],
+    pace: PACE_FAMILY_AXES
 };
 
 // device 族的全部取值：输入轴词条必须至少带一个
@@ -319,9 +347,16 @@ function checkTagOwnership(GIG, data) {
     });
     Object.keys(data).forEach(function (axisKey) {
         (data[axisKey] || []).forEach(function (entry) {
+            var paceCount = (entry.tags || []).filter(function (tag) { return familyOf[tag] === 'pace'; }).length;
+            if (paceCount > 1) {
+                fail('pace 标记重复：' + axisKey + ' 轴的「' + entry.name + '」带了 ' + paceCount + ' 个 pace 标记，一条词条最多一个');
+            }
             (entry.tags || []).forEach(function (tag) {
                 var family = familyOf[tag];
                 if (!family) return;
+                if (family === 'pace' && PACE_TAGS.indexOf(tag) === -1) {
+                    fail('pace 取值只能是 ' + PACE_TAGS.join(' 与 ') + '：' + axisKey + ' 轴的「' + entry.name + '」带了 ' + tag);
+                }
                 if (TAG_OWNERSHIP[family].indexOf(axisKey) === -1) {
                     fail('标记归属错误：' + axisKey + ' 轴的「' + entry.name + '」带了 ' + family +
                         ' 族标记 ' + tag + '，该族只允许出现在 ' + TAG_OWNERSHIP[family].join('、') + ' 轴');
@@ -729,7 +764,7 @@ function printDistribution(GIG, stats) {
     });
     var p = stats.prevented;
     var r = stats.repaired;
-    console.log('  preventedByFilter：平均 ' + (p.sum / RUNS).toFixed(2) + '，最大 ' + p.max
+    console.log('  preventedByFilter：总数 ' + p.sum + '，平均 ' + (p.sum / RUNS).toFixed(2) + '，最大 ' + p.max
         + '，分布 0:' + p.buckets[0] + ' 1-5:' + p.buckets[1] + ' 6-20:' + p.buckets[2]
         + ' 21-50:' + p.buckets[3] + ' >50:' + p.buckets[4]);
     console.log('  终局修复（fixes 条数）：平均 ' + (r.sum / RUNS).toFixed(3) + '，最大 ' + r.max
@@ -737,6 +772,31 @@ function printDistribution(GIG, stats) {
         + ' 2-3:' + r.buckets[2] + ' 4-10:' + r.buckets[3] + ' >10:' + r.buckets[4]);
     console.log('  退化抽取（过滤后候选为空）：' + stats.degradedTotal + ' 次');
     console.log('  limit 两条同组：' + stats.limitSameGroup + ' 次');
+    // 全部轴出现次数里的零值条目清单
+    var zeroAll = [];
+    GIG.axes.forEach(function (axis) {
+        var table = stats.counts[axis.key] || {};
+        Object.keys(table).forEach(function (n) {
+            if (table[n] === 0) zeroAll.push(axis.key + '/' + n);
+        });
+    });
+    console.log('  全部轴零次词条清单：' + (zeroAll.length ? zeroAll.length + ' 条：' + zeroAll.join('、') : '无'));
+}
+
+// pace 族标注分布：每条声明轴的 pace_real、pace_wait 与留空条数
+function printPaceDistribution(GIG, data) {
+    console.log('');
+    console.log('pace 标注分布（pace_real / pace_wait / 留空）');
+    PACE_FAMILY_AXES.forEach(function (axisKey) {
+        var real = 0, wait = 0, blank = 0;
+        (data[axisKey] || []).forEach(function (entry) {
+            var tags = entry.tags || [];
+            if (tags.indexOf('pace_real') !== -1) real++;
+            else if (tags.indexOf('pace_wait') !== -1) wait++;
+            else blank++;
+        });
+        console.log('  ' + axisKey + '：pace_real ' + real + ' 条，pace_wait ' + wait + ' 条，留空 ' + blank + ' 条');
+    });
 }
 // ---------------------------------------------------------------------
 // 游戏设计文档：十三节结构、固定句、标题分级与禁用字样
@@ -1122,7 +1182,10 @@ function main() {
     console.log('词条标记覆盖：' + (Object.keys(data).reduce(function (s, k) { return s + (data[k] || []).length; }, 0) - untaggedEntries)
         + ' 条带标记，' + untaggedEntries + ' 条无标记（不参与互斥）');
     // 样例数据的标记只用于跑通流程，不守归属；真实词库才校验
-    if (!STUB) checkTagOwnership(GIG, data);
+    if (!STUB) {
+        checkTagOwnership(GIG, data);
+        printPaceDistribution(GIG, data);
+    }
     checkConflictLayers(GIG);
     var filterStats = checkFilterAndRepair(GIG, mulberry32(31));
     console.log('互斥过滤自测：500 次生成，剔除候选 ' + filterStats.prevented + ' 个，终局修复 ' + filterStats.repaired + ' 次');

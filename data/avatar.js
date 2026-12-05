@@ -1,6 +1,6 @@
 // 玩家身份（avatar）：18 条。
 // 本轴只回答「玩家扮演谁，玩家与角色的距离有多远」：身份位置，不是操控粒度，也不是场上阵容。
-// 标记只写社交形态，多数留空。字段与取值见 docs/schema.md。
+// 标记只写社交形态与 pace 族（仅「角色之外的旁观者」带 pace_wait），多数留空。字段与取值见 docs/schema.md。
 if (typeof window === 'undefined') { global.window = {}; }
 
 window.GIG = window.GIG || {};
@@ -106,7 +106,7 @@ window.GIG.data.avatar = [
     name: '角色之外的旁观者',
     plain: '你不插手，只看这一群人怎么过日子，决定权不在你手上',
     desc: '把玩家放在观察位，只能调整视角与时间流速，结果由角色的性格与处境自己推动',
-    tags: [],
+    tags: ['pace_wait'],
     requires: [],
     bans: []
   },
