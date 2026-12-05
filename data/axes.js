@@ -3,11 +3,12 @@
 window.GIG = window.GIG || {};
 window.GIG.data = window.GIG.data || {};
 
+// 时间结构与空间形态已升成独立轴，不再用标记表达；对应标记族与互斥对已删除。
 (function () {
     var GIG = window.GIG;
 
     // ---------------------------------------------------------------------
-    // 二十二条轴。layer 取值 play / world / look / limit，界面按层折叠。
+    // 二十四条轴。layer 取值 play / world / look / limit，界面按层折叠。
     // minPicks / maxPicks 决定本轴一次抽几条；target 是本轴的目标词条数。
     // ---------------------------------------------------------------------
     var AXES = [
@@ -31,6 +32,18 @@ window.GIG.data = window.GIG.data || {};
                 { id: 'multiplayer', label: '联机对抗与协作' },
                 { id: 'life_sim', label: '生活模拟与养成' }
             ]
+        },
+        {
+            key: 'time', label: '时间结构', layer: 'play',
+            minPicks: 1, maxPicks: 1, target: 5, defaultOn: true, color: 'cyan',
+            hint: '时间怎么推进：连续、轮流还是有停顿，独立于玩法类型抽取',
+            groups: []
+        },
+        {
+            key: 'spaceform', label: '空间形态', layer: 'look',
+            minPicks: 1, maxPicks: 1, target: 6, defaultOn: true, color: 'cyan',
+            hint: '画面用什么空间形式呈现：俯视、横版、等距、第一人称、第三人称还是抽象界面',
+            groups: []
         },
         {
             key: 'mechanic', label: '机制', layer: 'play',
@@ -194,24 +207,6 @@ window.GIG.data = window.GIG.data || {};
             { tag: 'tactical', label: '需要规划' },
             { tag: 'idle', label: '可挂机' }
         ] },
-        // flat2d 是 topdown、side2d 的上位概念，不进单值族；它只与 first3d、third3d 显式互斥。
-        { id: 'space', label: '空间形态', singleValue: true, freeTags: ['flat2d'], tags: [
-            { tag: 'flat2d', label: '平面' },
-            { tag: 'topdown', label: '俯视' },
-            { tag: 'side2d', label: '横版' },
-            { tag: 'iso', label: '等距' },
-            { tag: 'first3d', label: '第一人称' },
-            { tag: 'third3d', label: '第三人称' },
-            { tag: 'abstract', label: '抽象界面' }
-        ] },
-        // 本族只由玩法类型轴声明：时间结构是作品级属性，机制轴不声明时间结构。
-        { id: 'time', label: '时间结构', singleValue: true, tags: [
-            { tag: 'realtime', label: '实时' },
-            { tag: 'turnbased', label: '轮流回合' },
-            { tag: 'atb', label: '半即时' },
-            { tag: 'simultaneous', label: '同步回合' },
-            { tag: 'rtwp', label: '实时可暂停' }
-        ] },
         { id: 'social', label: '社交形态', tags: [
             { tag: 'solo', label: '单人' },
             { tag: 'local', label: '同屏' },
@@ -254,25 +249,6 @@ window.GIG.data = window.GIG.data || {};
         ['solo', 'async'],
         ['solo', 'local'],
 
-        ['flat2d', 'first3d'],
-        ['flat2d', 'third3d'],
-
-        ['abstract', 'first3d'],
-        ['abstract', 'third3d'],
-        ['abstract', 'iso'],
-
-        ['topdown', 'side2d'],
-        ['topdown', 'iso'],
-        ['topdown', 'first3d'],
-        ['topdown', 'third3d'],
-        ['topdown', 'abstract'],
-        ['side2d', 'iso'],
-        ['side2d', 'first3d'],
-        ['side2d', 'third3d'],
-        ['side2d', 'abstract'],
-        ['iso', 'first3d'],
-        ['iso', 'third3d'],
-        ['first3d', 'third3d'],
 
         ['micro', 'large'],
         ['micro', 'medium']
@@ -283,23 +259,6 @@ window.GIG.data = window.GIG.data || {};
         'solo|competitive': '单人体验没有对手，对抗需要第二名玩家',
         'solo|async': '单人体验没有别人留下的状态',
         'local|solo': '同屏合作要求第二名玩家同时在场，单人体验里没有同桌的另一个人',
-        'flat2d|first3d': '平面与第一人称是互斥的空间维度',
-        'flat2d|third3d': '平面与第三人称是互斥的空间维度',
-        'abstract|first3d': '抽象界面没有三维空间可供第一人称漫游',
-        'abstract|third3d': '抽象界面没有三维空间可供第三人称跟随',
-        'abstract|iso': '抽象界面不提供等距透视的实体空间',
-        'topdown|side2d': '俯视与横版是两种镜头朝向，同一场景无法同时按两种方向呈现',
-        'topdown|iso': '俯视与等距是两种投影方式，同一镜头只能取一种',
-        'topdown|first3d': '俯视镜头与第一人称视线不能同时成立',
-        'topdown|third3d': '俯视镜头与第三人称跟随镜头不能同时成立',
-        'topdown|abstract': '俯视要求实体空间，抽象界面不提供实体空间',
-        'side2d|iso': '横版与等距是两种投影方式，同一镜头只能取一种',
-        'side2d|first3d': '横版与第一人称是互斥的空间维度',
-        'side2d|third3d': '横版与第三人称是互斥的空间维度',
-        'side2d|abstract': '横版要求实体空间，抽象界面不提供实体空间',
-        'iso|first3d': '等距与第一人称是互斥的空间维度，同一画面只有一套投影',
-        'iso|third3d': '等距与第三人称是互斥的空间维度，同一画面只有一套投影',
-        'first3d|third3d': '同一镜头不能同时是第一人称与第三人称',
         'micro|large': '一人一周与团队一年以上是互斥的生产规模',
         'medium|micro': '一人一周与小队半年是互斥的生产规模，同一作品只有一个体量口径'
     };

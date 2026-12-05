@@ -84,6 +84,10 @@ window.GIG = window.GIG || {};
     // 交叉参考组：每条轴依赖哪几条轴，以及用户锁定的轴追加进参考组
     // ---------------------------------------------------------------------
     var REF_TABLE = {
+        // time 与 spaceform 是结构轴，不参照任何成品轴，独立抽取；
+        // 显式声明空数组，表示不回退到 genre，见 getCrossRefs。
+        time:      [],
+        spaceform: [],
         genre:    [{ key: 'mechanic', weight: 0.4 }, { key: 'loop', weight: 0.3 }, { key: 'level', weight: 0.3 }],
         mechanic: [{ key: 'genre', weight: 0.55 }, { key: 'goal', weight: 0.25 }, { key: 'level', weight: 0.2 }],
         loop:     [{ key: 'genre', weight: 0.6 }, { key: 'goal', weight: 0.4 }],
@@ -109,7 +113,7 @@ window.GIG = window.GIG || {};
     };
 
     var DRAW_ORDER = [
-        'genre', 'subject', 'era', 'mechanic', 'hook', 'cast',
+        'genre', 'time', 'spaceform', 'subject', 'era', 'mechanic', 'hook', 'cast',
         'loop', 'goal', 'level', 'control', 'players',
         'view', 'tone', 'art', 'audio',
         'limit', 'scope', 'platform', 'input', 'business', 'fun', 'audience'
@@ -124,7 +128,8 @@ window.GIG = window.GIG || {};
     function getCrossRefs(key, sel, lockedKeys) {
         var refs = [];
         var used = {};
-        var table = REF_TABLE[key] || [{ key: 'genre', weight: 1 }];
+        var declared = Object.prototype.hasOwnProperty.call(REF_TABLE, key);
+        var table = declared ? REF_TABLE[key] : [{ key: 'genre', weight: 1 }];
         table.forEach(function (entry) {
             if (entry.key === key) return;
             var obj = firstOf(sel[entry.key]);
@@ -141,7 +146,8 @@ window.GIG = window.GIG || {};
                 used[lockedKey] = true;
             });
         }
-        if (refs.length === 0) {
+        // 兜底回退到 genre 只给未显式声明的轴；显式声明为空数组的轴（结构轴）独立抽取
+        if (refs.length === 0 && !(declared && table.length === 0)) {
             var g = firstOf(sel.genre);
             if (g && key !== 'genre') refs.push({ obj: g, weight: 1 });
         }
@@ -493,25 +499,94 @@ window.GIG = window.GIG || {};
         ctx.anchorCombat = anchor;
     }
 
+    // 空间形态只约束动作与空间实体能做到什么，也就是机制、关卡、操控对象三条轴；
+    // 它不约束输入设备、乐趣来源与体量这些与空间无关的轴，所以只有这三条轴跟空间形态。
+    var SPACEFORM_ANCHOR_AXES = { mechanic: true, level: true, control: true };
+    // 重抽 spaceform 后按新空间锚点复核的三条轴，顺序固定：机制先，关卡与操控后。
+    // 这三条轴的空间锚点被 spaceform 替换，其余轴仍跟主类型，不在复核范围。
+    var SPACEFORM_RECHECK_AXES = ['mechanic', 'level', 'control'];
+
     function spaceAnchor(ctx) {
+        // 按当前轴选锚点：动作与空间实体类轴跟空间形态，其余轴跟主类型
+        if (SPACEFORM_ANCHOR_AXES[ctx.currentAxisKey]
+            && ctx.anchorSpaceForm && Object.keys(ctx.anchorSpaceForm).length > 0) {
+            return ctx.anchorSpaceForm;
+        }
         if (ctx.anchorSpace && Object.keys(ctx.anchorSpace).length > 0) return ctx.anchorSpace;
         return ctx.usedSpace;
     }
 
+    // 空间锚点同时维护两个：anchorSpace 取主类型玩法类型的 space，
+    // anchorSpaceForm 取已选 spaceform 词条的 space，没抽出时置为空对象。
+    // 哪条轴用哪一个由 spaceAnchor 按轴决定。
     function syncAnchorSpace(ctx) {
         var genre = ctx.sel.genre && ctx.sel.genre[0];
-        if (!genre) return;
-        var anchor = {};
-        mergeTags(anchor, genre.space);
-        ctx.anchorSpace = anchor;
+        if (genre) {
+            var anchor = {};
+            mergeTags(anchor, genre.space);
+            ctx.anchorSpace = anchor;
+        }
+        var spaceform = ctx.sel.spaceform && ctx.sel.spaceform[0];
+        ctx.anchorSpaceForm = {};
+        if (spaceform) mergeTags(ctx.anchorSpaceForm, spaceform.space);
     }
 
-    // skipHardCompat 为真时跳过 combat 与 space 两条硬兼容，只给副类型混搭用
+
+    // 重抽空间形态之后，把已经按旧空间锚点抽出的三条轴拉回一致。
+    // 顺序固定：机制先，关卡与操控后；每次重抽后立刻重同步空间锚点，后续轴才读得到新锚点。
+    // 机制轴的重抽只换头一条并保留其余，被保留的旧词条可能同样脱节，所以先剔掉脱节词条再重抽，
+    // 条数不足原数就按同一套过滤补抽；一条都不剩时整轴重画，核心机制与条数由 drawAxisBody 保证。
+    function reconcileSpaceformAxes(ctx) {
+        for (var i = 0; i < SPACEFORM_RECHECK_AXES.length; i++) {
+            var key = SPACEFORM_RECHECK_AXES[i];
+            if (!ctx.axisMap[key]) continue;
+            if (ctx.lockedKeys && ctx.lockedKeys.has && ctx.lockedKeys.has(key)) continue;
+            var picks = ctx.sel[key] || [];
+            var keep = picks.filter(function (item) { return !spaceMismatch(item, ctx.anchorSpaceForm); });
+            if (keep.length === picks.length) continue;
+            if (keep.length === 0) {
+                // 整轴重画前重建已用标记，与重抽其它轴的做法一致
+                ctx.sel[key] = [];
+                ctx.usedTags = usedTagsForRedraw(ctx, key, []);
+                ctx.sel[key] = drawAxis(ctx.axisMap[key], ctx) || [];
+            } else {
+                ctx.sel[key] = keep;
+                redrawAxis(key, ctx);
+                refillAxisCompat(key, ctx, picks.length);
+            }
+            syncAnchorSpace(ctx);
+        }
+    }
+
+    // 补抽到原条数，机制轴的第一条仍按核心机制优先，与顺序抽取一致
+    function refillAxisCompat(key, ctx, want) {
+        var axis = ctx.axisMap[key];
+        var pool = ctx.data[key] || [];
+        var target = Math.min(Math.max(1, axis.maxPicks || 1), Math.max(want, axis.minPicks || 1));
+        ctx.currentAxisKey = key;
+        while ((ctx.sel[key] || []).length < target) {
+            var picks = ctx.sel[key] || [];
+            var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
+            ctx.usedTags = usedTagsForRedraw(ctx, key, namesOf(picks));
+            var source = pool;
+            if (key === 'mechanic' && picks.length === 0) {
+                var cores = pool.filter(function (item) { return item.weight === 'core'; });
+                if (cores.length > 0) source = cores;
+            }
+            var next = chooseOne(source, refs, namesOf(picks), ctx);
+            if (!next) break;
+            ctx.sel[key] = picks.concat([next]);
+        }
+    }
+
+    // skipHardCompat 为真时跳过 combat 与 space 两条硬兼容：副类型混搭走参数，
+    // 结构轴（time、spaceform）走 ctx.skipHardCompat 开关，见 drawAxis 的包装。
     function chooseOne(pool, refs, excludeNames, ctx, skipHardCompat) {
         if (!pool || pool.length === 0) return null;
         var excluded = excludeNames || [];
-        var combatPool = skipHardCompat ? {} : combatAnchor(ctx);
-        var spacePool = skipHardCompat ? {} : spaceAnchor(ctx);
+        var skip = skipHardCompat === true || ctx.skipHardCompat === true;
+        var combatPool = skip ? {} : combatAnchor(ctx);
+        var spacePool = skip ? {} : spaceAnchor(ctx);
         var filtered = filterPool(pool, excluded, ctx.usedTags, ctx.usedBans, combatPool, spacePool, ctx.conflictMap);
         ctx.counters.prevented += filtered.prevented;
         ctx.counters.combatMismatch += filtered.combatRejected;
@@ -561,7 +636,7 @@ window.GIG = window.GIG || {};
                     best.push(item);
                 }
                 // 硬兼容候选单独按冲突对数分档，冲突数只在硬兼容集合内部比较
-                if (!skipHardCompat && !combatMismatch(item, combatPool) && !spaceMismatch(item, spacePool)) {
+                if (!skip && !combatMismatch(item, combatPool) && !spaceMismatch(item, spacePool)) {
                     if (n < hardBestN) {
                         hardBestN = n;
                         hardBest = [item];
@@ -572,8 +647,8 @@ window.GIG = window.GIG || {};
             }
             // 两级：先取通过 combat 与 space 硬兼容的候选里冲突最少的；一条都不通过才退回全部最少冲突候选，
             // 并记一次放松硬兼容。副类型混搭本来就跳过硬兼容，不进第一级。
-            var relaxed = !skipHardCompat && hardBest.length === 0;
-            pick = pickWeighted(relaxed || skipHardCompat ? best : hardBest, refs, [], ctx.rand);
+            var relaxed = !skip && hardBest.length === 0;
+            pick = pickWeighted(relaxed || skip ? best : hardBest, refs, [], ctx.rand);
             if (pick) {
                 ctx.counters.degraded++;
                 if (relaxed) ctx.counters.relaxedHardCompat++;
@@ -601,8 +676,22 @@ window.GIG = window.GIG || {};
         return count;
     }
 
+    // time 与 spaceform 是结构维，不是动作维：用动作层的 combat 与 space 硬兼容筛它们，
+    // 拦掉的是「不般配」而非「不可能」。抽这两条轴时整体跳过硬兼容，抽完复位开关。
     function drawAxis(axis, ctx) {
+        var prevSkip = ctx.skipHardCompat;
+        if (axis.key === 'time' || axis.key === 'spaceform') ctx.skipHardCompat = true;
+        try {
+            return drawAxisBody(axis, ctx);
+        } finally {
+            ctx.skipHardCompat = prevSkip;
+        }
+    }
+
+    function drawAxisBody(axis, ctx) {
         var key = axis.key;
+        // 当前轴键供 spaceAnchor 按轴选空间锚点
+        ctx.currentAxisKey = key;
         var pool = ctx.data[key] || [];
         var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
         if (pool.length === 0) return [];
@@ -656,7 +745,20 @@ window.GIG = window.GIG || {};
     }
 
     // 重抽某轴：先按当前选区重建已用标记，再走同一套过滤抽取
+    // 结构轴的重抽同样跳过硬兼容，理由见 drawAxis。
     function redrawAxis(key, ctx) {
+        var prevSkip = ctx.skipHardCompat;
+        if (key === 'time' || key === 'spaceform') ctx.skipHardCompat = true;
+        try {
+            redrawAxisBody(key, ctx);
+        } finally {
+            ctx.skipHardCompat = prevSkip;
+        }
+    }
+
+    function redrawAxisBody(key, ctx) {
+        // 当前轴键供 spaceAnchor 按轴选空间锚点
+        ctx.currentAxisKey = key;
         var axis = ctx.axisMap[key];
         if (!axis) return;
         var pool = ctx.data[key] || [];
@@ -859,6 +961,8 @@ window.GIG = window.GIG || {};
             anchorCombat: {},
             usedSpace: {},
             anchorSpace: {},
+            anchorSpaceForm: {},
+            currentAxisKey: null,
             pending: {},
             counters: { prevented: 0, combatMismatch: 0, spaceMismatch: 0, degraded: 0, relaxedHardCompat: 0, repaired: 0, degradedByAxis: {} },
             rand: opts.rand || Math.random,
@@ -911,6 +1015,8 @@ window.GIG = window.GIG || {};
                 syncAnchorCombat(ctx);
                 syncAnchorSpace(ctx);
             }
+            // 空间形态落定后，空间锚点改由它的 space 属性决定
+            if (key === 'spaceform') syncAnchorSpace(ctx);
         });
     }
 
@@ -1012,6 +1118,8 @@ window.GIG = window.GIG || {};
         if (ctx.sel[key]) redrawAxis(key, ctx);
         syncAnchorCombat(ctx);
         syncAnchorSpace(ctx);
+        // 空间形态换了，按旧形态抽出的机制、关卡、操控要跟着复核；其余轴不受影响。
+        if (key === 'spaceform') reconcileSpaceformAxes(ctx);
 
         var trace = {
             fixes: [], exclusionHits: [], rounds: 0, retries: 0,

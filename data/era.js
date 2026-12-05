@@ -134,7 +134,7 @@ window.GIG.data.era = [
     desc: '把服务器、账号权限与传输速率写进空间结构，让后门与日志成为可探索的地形',
     pace: ['慢', '中'], tone: ['悬疑', '荒诞', '严肃'], combat: ['非战斗', '策略'], space: ['界面', '平面2D'], scale: ['微观个体'],
     tags: ['micro'],
-    requires: ['abstract'], bans: [],
+    requires: [], bans: [],
     ref: '《黑客网络》《她的故事》'
   },
   {

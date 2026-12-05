@@ -68,7 +68,7 @@ function charLength(str) {
 var STUB_NAMES = ['样本甲一', '样本乙二', '样本丙三', '样本丁四', '样本戊五', '样本己六'];
 var STUB_PLAIN = '用于自测的样例词条，说明这一条在游戏里具体要让玩家做什么';
 var STUB_DESC = '自测样例描述：围绕这条词条搭建可验证的玩法段落，确认抽取、冲突检查与模板编译在缺少正式词库时仍然跑通';
-var STUB_TAG_POOL = ['epic', 'tactical', 'fast', 'topdown', 'realtime', 'solo', 'small', 'medium'];
+var STUB_TAG_POOL = ['epic', 'tactical', 'fast', 'grim', 'idle', 'solo', 'small', 'medium'];
 var STUB_ATTRS = {
     pace: ['快', '中', '慢'],
     tone: ['严肃', '轻松', '悬疑', '温暖'],
@@ -149,7 +149,7 @@ function checkAxisMeta(GIG) {
         if (typeof axis.defaultOn !== 'boolean') fail(axis.key + ' 缺少 defaultOn');
         if (!axis.hint) fail(axis.key + ' 缺少 hint');
     });
-    ['genre', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
+    ['genre', 'time', 'spaceform', 'mechanic', 'loop', 'goal', 'level', 'control', 'players', 'era', 'subject', 'hook', 'cast',
         'view', 'art', 'audio', 'tone', 'limit', 'platform', 'input', 'scope', 'business', 'fun', 'audience'
     ].forEach(function (key) {
         if (!keys[key]) fail('轴清单缺少 ' + key);
@@ -192,10 +192,8 @@ function checkTagTable(GIG) {
     });
 }
 
-// 标记归属：时间结构只由玩法类型声明，空间形态只由玩法类型、视角、关卡声明，设备形态只由平台声明
+// 标记归属：设备形态只由平台声明。时间结构与空间形态已成独立轴，不再用标记表达
 var TAG_OWNERSHIP = {
-    time: ['genre'],
-    space: ['genre', 'view', 'level'],
     device: ['platform']
 };
 
@@ -654,6 +652,29 @@ function printDistribution(GIG, stats) {
     }
 }
 
+// 结构轴小节逐条核对：真实词库里每条词条各编译一次提示词，样例模式只用抽中那条
+function checkSectionPool(GIG, stats, axisKey, sectionLabel) {
+    var pool = (GIG.data && Array.isArray(GIG.data[axisKey]) && GIG.data[axisKey].length)
+        ? GIG.data[axisKey]
+        : (stats.sample.sel[axisKey] || []);
+    pool.forEach(function (item) {
+        var sel = {};
+        Object.keys(stats.sample.sel).forEach(function (key) { sel[key] = stats.sample.sel[key]; });
+        sel[axisKey] = [item];
+        var doc = GIG.prompt.compile(sel, { interlock: stats.sample.trace.interlock });
+        var line = '### ' + sectionLabel + '：' + item.name;
+        var ch2 = doc.split(GIG.prompt.CHAPTER_TITLES[1])[1] || '';
+        if (ch2.indexOf(line) === -1) {
+            fail('提示词第二章缺少' + sectionLabel + '小节：' + item.name);
+            return;
+        }
+        var body = (ch2.split(line)[1] || '').split('\n### ')[0];
+        if (body.indexOf(item.desc) === -1) {
+            fail('提示词第二章' + sectionLabel + '小节内容与词条不一致：' + item.name);
+        }
+    });
+}
+
 function checkPrompt(GIG, stats) {
     if (!stats.sample) {
         fail('没有可用的生成结果，无法校验提示词模板');
@@ -683,6 +704,8 @@ function checkPrompt(GIG, stats) {
             fail('提示词第二章操控粒度小节内容与词条不一致：' + controlItem.name);
         }
     });
+    checkSectionPool(GIG, stats, 'time', '时间结构');
+    checkSectionPool(GIG, stats, 'spaceform', '空间形态');
     if (doc.indexOf('秒级循环') === -1) fail('提示词第二章缺少秒级循环');
     if (doc.indexOf('分钟级循环') === -1) fail('提示词第二章缺少分钟级循环');
     if (doc.indexOf('小时级循环') === -1) fail('提示词第二章缺少小时级循环');

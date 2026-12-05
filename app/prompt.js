@@ -45,13 +45,6 @@ window.GIG = window.GIG || {};
         small: '把美术与音频资产控制在一个人能持续交付的量，复用优先于新增',
         medium: '先锁定一条可交付的主线体验，把团队人力并行到同一条体验的不同环节',
         large: '提前定下模块边界与接口，让不同工种可以并行而不互相等待',
-        flat2d: '所有场景用同一套二维图元拼装，用调色与光影区分区域，不新增绘制工序',
-        side2d: '把镜头运动与关卡高度差当作唯一的空间语言，不做前后纵深',
-        topdown: '让信息密度集中在地面平面，所有可交互物件用轮廓与颜色区分',
-        iso: '固定一套斜四十五度的投影规则，所有建筑与道具按同一网格对齐',
-        first3d: '把玩家可见范围压到一条走廊的宽度，用遮挡替代远景建模',
-        third3d: '所有镜头路径预先规划，用固定机位与短距离推拉替代自由摄像机',
-        abstract: '把全部反馈收进排版与数值变化，不依赖任何实体场景资产',
         solo: '移除联机、账号与排行榜，进度只存在本地，全部内容按单人节奏排布',
         local: '同屏时两条操作互不遮挡视线，界面信息按左右分区排布',
         online: '先做一条能跑通的最小联机链路，再往上叠玩法，避免玩法等待网络',
@@ -68,24 +61,6 @@ window.GIG = window.GIG || {};
         tragic: '让损失不可逆，但每一次损失都由玩家自己的选择造成',
         cozy: '所有失败都可挽回，节奏允许玩家随时停下'
     };
-
-    // 时间结构落地指令：按时间标记取一条，写进第二章主类型之后
-    var TIME_TIPS = {
-        realtime: '时间连续推进，判定按真实帧结算，双方随时可以行动，不做回合停顿，也不给出手排队',
-        turnbased: '一次只有一方行动，行动完交棒，回合内不许出现只有实时操作才能完成的判定',
-        atb: '时间连续推进，行动由行动条或冷却离散触发，条满或冷却结束才能出手，插队与打断写进同一条时间轴',
-        simultaneous: '双方在同一时刻提交动作再一起结算，不许让先手方看到后手方的选择',
-        rtwp: '时间连续推进，玩家可以随时暂停下令，暂停时全场冻结，恢复后按同一时间轴继续推进'
-    };
-
-    function timeTagOf(item) {
-        if (!item || !Array.isArray(item.tags)) return null;
-        var tags = GIG.tagSet || {};
-        for (var i = 0; i < item.tags.length; i++) {
-            if (tags[item.tags[i]] === 'time') return item.tags[i];
-        }
-        return null;
-    }
 
     function limitSuggestions(item) {
         var tips = [];
@@ -134,6 +109,8 @@ window.GIG = window.GIG || {};
         var subject = first(sel, 'subject');
         var hook = first(sel, 'hook');
         var cast = first(sel, 'cast');
+        var time = first(sel, 'time');
+        var spaceform = first(sel, 'spaceform');
         var view = first(sel, 'view');
         var art = first(sel, 'art');
         var audio = first(sel, 'audio');
@@ -178,11 +155,16 @@ window.GIG = window.GIG || {};
             ch2.push('### 主类型：' + primary.name);
             ch2.push(sentence(primary.desc) + (primary.ref ? '（参照：' + primary.ref + '）' : ''));
         }
-        var timeTag = timeTagOf(primary) || timeTagOf(secondary);
-        if (timeTag && TIME_TIPS[timeTag]) {
+        // 结构轴小节：轴未抽到或数据缺失时整节省略
+        if (time) {
             ch2.push('');
-            ch2.push('### 时间结构：' + ((GIG.tagLabels && GIG.tagLabels[timeTag]) || timeTag));
-            ch2.push(TIME_TIPS[timeTag]);
+            ch2.push('### 时间结构：' + time.name);
+            if (time.desc) ch2.push(sentence(time.desc));
+        }
+        if (spaceform) {
+            ch2.push('');
+            ch2.push('### 空间形态：' + spaceform.name);
+            if (spaceform.desc) ch2.push(sentence(spaceform.desc));
         }
         if (secondary && interlock) {
             ch2.push('');
