@@ -17,7 +17,7 @@
 
 格式：键名、中文名、所属层、作用层、抽取条数、目标条数、分组。
 
-`layer` 取值 `play`、`world`，回答这条轴管的是玩法还是世界。`role` 取两档：`skeleton` 定主结构，`flavor` 调主结构。作用层只用于界面折叠与产物分段，六条轴默认全部参与生成。
+`layer` 取值 `play`、`world`，回答这条轴管的是玩法还是世界。`role` 取两档：`skeleton` 定主结构，`flavor` 调主结构。作用层只用于卡名配色与产物分段，六条轴默认全部参与生成。
 
 - `world` 题材｜world｜修饰｜1 条｜80 条｜一组：题材 80
 - `mechanic` 机制｜play｜骨架｜1 条｜80 条｜一组：机制 80
@@ -118,7 +118,7 @@
 
 `minPicks` 与 `maxPicks` 由组汇总，两者都等于各组 `picks` 之和，本版为 1。`target` 由组汇总，等于各组 `target` 之和，本版为 80。
 
-`layer` 取值 `play`、`world`，界面按层取色条与层徽标。`role` 取值 `skeleton`、`flavor`，界面按作用层分两组折叠：骨架四卡、修饰两卡。六条轴默认全部参与生成，界面上点轴名可以关掉任意一条；`defaultOn` 保留为字段，取值全为 true。`color` 从 `blue`、`purple`、`green`、`yellow`、`red`、`cyan` 六个里取。
+`layer` 取值 `play`、`world`，界面按层给卡名取文字色与层徽标。`role` 取值 `skeleton`、`flavor`，界面不按作用层分组，六条轴平铺成六块磁贴。六条轴默认全部参与生成，每块磁贴上的开关可以关掉那一张卡；`defaultOn` 保留为字段，取值全为 true。`color` 从 `blue`、`purple`、`green`、`yellow`、`red`、`cyan` 六个里取。
 
 ## 词条的数据结构
 
