@@ -1,5 +1,5 @@
-// 抽取引擎：等权抽取、多抽、冲突检查、锁感知修复、退化记账。
-// 各轴独立抽取，轴之间不做加权、不做硬兼容过滤；只保留标记互斥、词条自带的 bans 与 requires。
+// 抽取引擎：六卡顺序抽取、按组过滤、词条名引用的双向 bans 过滤、单卡重抽、退化记账。
+// 各轴独立抽取，轴之间不做加权；唯一的跨卡约束是词条自带的 bans，requires 只做软降权。
 // 契约见 docs/schema.md。挂 window.GIG.engine。
 window.GIG = window.GIG || {};
 
@@ -9,10 +9,13 @@ window.GIG = window.GIG || {};
     var MAX_REPAIR_ROUNDS = 40;
     var MAX_OUTER_RETRIES = 20;
 
+    // 抽取顺序的兜底值，与 data/axes.js 的 DRAW_ORDER 一致；运行时优先取 opts.drawOrder 与 GIG.drawOrder。
+    var DRAW_ORDER = ['world', 'mechanic', 'twist', 'goal', 'failure', 'style'];
+
     // ---------------------------------------------------------------------
     // 基础工具
     // ---------------------------------------------------------------------
-    // 等权抽取：候选默认权重相同，weightFactor 只在结构依赖与补供给上微调
+    // 等权抽取：候选默认权重相同，weightFactor 只在结构依赖上微调
     function pickWeighted(pool, excludeNames, rand, weightFactor) {
         if (!Array.isArray(pool) || pool.length === 0) return null;
         var excluded = excludeNames || [];
@@ -38,13 +41,18 @@ window.GIG = window.GIG || {};
         return available[available.length - 1];
     }
 
-    // 抽取顺序按硬度从硬到软，覆盖全部二十九条轴。顺序只影响已用标记的传播方向，不影响各轴的独立性。
-    var DRAW_ORDER = [
-        'platform', 'input', 'players', 'limit', 'time', 'spaceform', 'domain',
-        'era', 'subject', 'avatar', 'mechanic', 'opposition', 'stakes', 'goal',
-        'stages', 'loop', 'level', 'control', 'curve', 'storydelivery', 'hook',
-        'cast', 'view', 'tone', 'art', 'audio', 'business', 'fun', 'audience'
-    ];
+    function mergeTags(target, tags) {
+        (tags || []).forEach(function (tag) { target[tag] = true; });
+    }
+
+    function namesOf(items) {
+        return (items || []).map(function (item) { return item && item.name; });
+    }
+
+    // bans 引用写法：轴 key/词条 name。词条自身也用它算引用。
+    function refOf(axisKey, item) {
+        return axisKey + '/' + (item && item.name ? item.name : '');
+    }
 
     // ---------------------------------------------------------------------
     // 冲突检查。返回违规列表，空的即通过。
@@ -69,58 +77,34 @@ window.GIG = window.GIG || {};
         return set;
     }
 
-    function axesCarrying(entries, tag) {
-        var axes = [];
-        entries.forEach(function (entry) {
-            if ((entry.item.tags || []).indexOf(tag) !== -1 && axes.indexOf(entry.axis) === -1) {
-                axes.push(entry.axis);
-            }
-        });
-        return axes;
-    }
-
-    function checkTagExclusions(sel, entries, exclusions) {
-        var violations = [];
-        var union = tagsOf(entries);
-        exclusions.forEach(function (pair) {
-            if (!union[pair[0]] || !union[pair[1]]) return;
-            var axes = axesCarrying(entries, pair[0]);
-            axesCarrying(entries, pair[1]).forEach(function (k) {
-                if (axes.indexOf(k) === -1) axes.push(k);
-            });
-            violations.push({
-                kind: 'tag-exclusion',
-                tags: [pair[0], pair[1]],
-                axes: axes,
-                detail: '标记互斥：' + pair[0] + ' 与 ' + pair[1] + ' 不得同时出现'
-            });
-        });
-        return violations;
-    }
-
+    // 终局校验：任一条的 bans 引用命中另一条已选词条的引用即违规，一侧写、反向也算
     function checkBans(entries) {
         var violations = [];
-        entries.forEach(function (entry) {
-            var bans = entry.item.bans || [];
-            if (bans.length === 0) return;
-            var others = tagsOf(entries, entry);
-            bans.forEach(function (tag) {
-                if (!others[tag]) return;
-                var axes = [entry.axis];
-                axesCarrying(entries, tag).forEach(function (k) {
-                    if (axes.indexOf(k) === -1) axes.push(k);
-                });
+        var byRef = {};
+        entries.forEach(function (entry) { byRef[refOf(entry.axis, entry.item)] = entry; });
+        var seen = {};
+        entries.forEach(function (source) {
+            var bans = source.item.bans || [];
+            bans.forEach(function (ref) {
+                var target = byRef[ref];
+                if (!target || target === source) return;
+                var key = [refOf(source.axis, source.item), ref].sort().join('|');
+                if (seen[key]) return;
+                seen[key] = true;
+                var axes = [source.axis];
+                if (axes.indexOf(target.axis) === -1) axes.push(target.axis);
                 violations.push({
                     kind: 'bans',
-                    tags: [tag],
+                    ref: ref,
                     axes: axes,
-                    detail: '「' + entry.item.name + '」排斥标记 ' + tag
+                    detail: '「' + source.item.name + '」排斥「' + target.item.name + '」'
                 });
             });
         });
         return violations;
     }
 
+    // requires 保留字段能力：引用标记，缺供给时记违规。新库一律空数组，本检查不触发。
     function checkRequires(entries) {
         var violations = [];
         entries.forEach(function (entry) {
@@ -143,143 +127,41 @@ window.GIG = window.GIG || {};
 
     function checkAll(sel, ctx) {
         var entries = collectEntries(sel);
-        var violations = [];
-        // 顺序按契约：互斥表、bans、requires
-        violations = violations
-            .concat(checkTagExclusions(sel, entries, ctx.exclusions))
-            .concat(checkBans(entries))
-            .concat(checkRequires(entries));
-        return violations;
+        return checkBans(entries).concat(checkRequires(entries));
     }
 
     // ---------------------------------------------------------------------
-    // 约束传播：已用标记集合 + 候选预过滤，抽完再修复只作兜底
+    // 候选过滤：候选的 bans 命中已选词条的引用，或已选词条的 bans 命中候选的引用，都剔除
     // ---------------------------------------------------------------------
-    // singleValue 族的族内两两互斥：同族取值描述同一件事，任何两个不同取值都不该同场
-    function familyExclusionPairs(vocab) {
-        var pairs = [];
-        (vocab || GIG.tagVocab || []).forEach(function (family) {
-            if (!family || family.singleValue !== true) return;
-            var free = family.freeTags || [];
-            var tags = (family.tags || []).map(function (t) { return t.tag; })
-                .filter(function (t) { return free.indexOf(t) === -1; });
-            for (var i = 0; i < tags.length; i++) {
-                for (var k = i + 1; k < tags.length; k++) pairs.push([tags[i], tags[k]]);
-            }
-        });
-        return pairs;
-    }
-
-    // 显式配对与族内配对合并成一份互斥表，按字典序去重
-    function expandExclusions(exclusions, vocab) {
-        var list = (exclusions || []).concat(familyExclusionPairs(vocab));
-        var seen = {};
-        var out = [];
-        list.forEach(function (pair) {
-            if (!pair || pair.length !== 2) return;
-            var key = pair.slice().sort().join('|');
-            if (seen[key]) return;
-            seen[key] = true;
-            out.push(pair);
-        });
-        return out;
-    }
-
-    function buildConflictMap(exclusions, vocab) {
-        var map = {};
-        expandExclusions(exclusions, vocab).forEach(function (pair) {
-            (map[pair[0]] = map[pair[0]] || {})[pair[1]] = true;
-            (map[pair[1]] = map[pair[1]] || {})[pair[0]] = true;
-        });
-        return map;
-    }
-
-    function conflictsWithTags(tags, usedTags, conflictMap) {
-        var list = tags || [];
-        for (var i = 0; i < list.length; i++) {
-            var clash = conflictMap[list[i]];
-            if (!clash) continue;
-            for (var k in clash) {
-                if (usedTags[k]) return true;
-            }
+    // 返回命中次数，零表示可以入池。命中次数用于退化时取最少的候选。
+    function bannedHits(candidate, axisKey, selectedRefs, forbiddenRefs) {
+        var hits = forbiddenRefs[refOf(axisKey, candidate)] ? 1 : 0;
+        var bans = candidate.bans || [];
+        for (var i = 0; i < bans.length; i++) {
+            if (selectedRefs[bans[i]]) hits++;
         }
-        return false;
+        return hits;
     }
 
-    function conflictCountWithTags(tags, usedTags, conflictMap) {
-        var n = 0;
-        var list = tags || [];
-        for (var i = 0; i < list.length; i++) {
-            var clash = conflictMap[list[i]];
-            if (!clash) continue;
-            for (var k in clash) {
-                if (usedTags[k]) n++;
-            }
-        }
-        return n;
-    }
-
-    function mergeTags(usedTags, tags) {
-        (tags || []).forEach(function (tag) { usedTags[tag] = true; });
-    }
-
-    function addTagCounts(target, tags) {
-        (tags || []).forEach(function (tag) {
-            target[tag] = (target[tag] || 0) + 1;
-        });
-    }
-
-    function removeTagCounts(target, tags) {
-        (tags || []).forEach(function (tag) {
-            if (target[tag]) target[tag]--;
-        });
-    }
-
-    function namesOf(items) {
-        return (items || []).map(function (item) { return item && item.name; });
-    }
-
-    // 为某轴重抽时重建已用标记：跳过该轴，只保留要留下的同轴词条
-    function usedTagsForRedraw(ctx, key, keepNames) {
-        var used = {};
-        ctx.usedBans = {};
-        Object.keys(ctx.sel).forEach(function (axisKey) {
-            (ctx.sel[axisKey] || []).forEach(function (item) {
-                if (!item) return;
-                if (axisKey === key && keepNames.indexOf(item.name) === -1) return;
-                mergeTags(used, item.tags);
-                mergeTags(ctx.usedBans, item.bans);
-            });
-        });
-        return used;
-    }
-
-    function tagsHitBans(tags, usedBans) {
-        var list = tags || [];
-        for (var i = 0; i < list.length; i++) {
-            if (usedBans[list[i]]) return true;
-        }
-        return false;
-    }
-
-    function filterPool(pool, excludeNames, usedTags, usedBans, conflictMap) {
+    function filterPool(pool, excludeNames, axisKey, ctx) {
         var ok = [];
+        var blocked = [];
         var prevented = 0;
         for (var i = 0; i < pool.length; i++) {
             var item = pool[i];
             if (excludeNames.indexOf(item.name) !== -1) continue;
-            if (conflictsWithTags(item.tags, usedTags, conflictMap)
-                || tagsHitBans(item.tags, usedBans)
-                || tagsHitBans(item.bans, usedTags)) {
+            var hits = bannedHits(item, axisKey, ctx.selectedRefs, ctx.forbiddenRefs);
+            if (hits > 0) {
                 prevented++;
+                blocked.push({ item: item, hits: hits });
                 continue;
             }
             ok.push(item);
         }
-        return { ok: ok, prevented: prevented };
+        return { ok: ok, blocked: blocked, prevented: prevented };
     }
 
-    // 结构性依赖：本词条需要其他词条提供的标记，已满足的从待办里划掉
+    // 结构性依赖：本词条需要其他词条提供的标记，缺依赖只软降权，不淘汰
     function missingRequires(item, usedTags) {
         var requires = item && item.requires ? item.requires : [];
         var miss = [];
@@ -289,105 +171,60 @@ window.GIG = window.GIG || {};
         return miss;
     }
 
-    function providesAny(item, pending) {
-        var tags = item && item.tags ? item.tags : [];
-        for (var i = 0; i < tags.length; i++) {
-            if (pending[tags[i]]) return true;
-        }
-        return false;
+    function requireFactor(item, ctx) {
+        if (missingRequires(item, ctx.usedTags).length === 0) return 1;
+        return ctx.inRepair ? 0.5 : 0.25;
     }
 
-    function settleRequires(item, usedTags, pending) {
-        var requires = item && item.requires ? item.requires : [];
-        for (var i = 0; i < requires.length; i++) {
-            if (usedTags[requires[i]]) delete pending[requires[i]];
-            else pending[requires[i]] = true;
-        }
+    function settlePick(item, axisKey, ctx) {
+        ctx.selectedRefs[refOf(axisKey, item)] = true;
+        (item.bans || []).forEach(function (ref) { ctx.forbiddenRefs[ref] = true; });
+        mergeTags(ctx.usedTags, item.tags);
     }
 
-    // 抽一条：先按已用标记与已用排斥过滤，再优先满足结构依赖；
-    // 过滤后为空时退化到冲突最少的候选并记账。
-    // 候选之间等权，唯一的权重来源是结构依赖的软降权与补供给的加倍。
-    function chooseOne(pool, excludeNames, ctx) {
+    // 抽一条：先按已禁引用过滤，再在剩余候选里等权抽取；
+    // 过滤后为空时退化到被禁引用最少的候选并记账。
+    function chooseOne(pool, excludeNames, axisKey, ctx) {
         if (!pool || pool.length === 0) return null;
-        var excluded = excludeNames || [];
-        var filtered = filterPool(pool, excluded, ctx.usedTags, ctx.usedBans, ctx.conflictMap);
+        var filtered = filterPool(pool, excludeNames || [], axisKey, ctx);
         ctx.counters.prevented += filtered.prevented;
+
         var pick = null;
         if (filtered.ok.length > 0) {
-            // 结构依赖用软权重：依赖已满足的照常抽，缺依赖的降权但仍可能被抽到，
-            // 能补上待办标记的加倍，避免依赖轴被整体饿死
-            var factorCache = {};
-            var factor = function (item) {
-                if (factorCache[item.name] === undefined) {
-                    var miss = missingRequires(item, ctx.usedTags);
-                    var w = 1;
-                    if (miss.length > 0) {
-                        // 后续还有轴能提供这些标记就只轻微降权，供给已经没了才重降
-                        var possible = true;
-                        for (var i = 0; i < miss.length; i++) {
-                            var tag = miss[i];
-                            // 后续轴有词条带这个标记，且带它的词条不会被已用标记挤掉，才算还有供给
-                            if (!ctx.upcoming[tag] || conflictsWithTags([tag], ctx.usedTags, ctx.conflictMap)) {
-                                possible = false;
-                                break;
-                            }
-                        }
-                        if (!possible) w = ctx.inRepair ? 0.0001 : 0.05;
-                        else w = ctx.inRepair ? 1 : 0.75;
-                    }
-                    if (providesAny(item, ctx.pending)) w *= 4;
-                    factorCache[item.name] = w;
-                }
-                return factorCache[item.name];
-            };
-            pick = pickWeighted(filtered.ok, [], ctx.rand, factor);
+            pick = pickWeighted(filtered.ok, [], ctx.rand, function (item) {
+                return requireFactor(item, ctx);
+            });
         } else {
-            // 退化：在整池里取与已用标记冲突对数最少的候选，等权抽取，并记一次退化
+            // 退化：取被禁引用最少的候选，等权抽取，并记一次退化
             var best = [];
             var bestN = Infinity;
-            for (var i = 0; i < pool.length; i++) {
-                var item = pool[i];
-                if (excluded.indexOf(item.name) !== -1) continue;
-                var n = conflictCountWithTags(item.tags, ctx.usedTags, ctx.conflictMap);
-                if (n < bestN) {
-                    bestN = n;
-                    best = [item];
-                } else if (n === bestN) {
-                    best.push(item);
+            filtered.blocked.forEach(function (row) {
+                if (row.hits < bestN) {
+                    bestN = row.hits;
+                    best = [row.item];
+                } else if (row.hits === bestN) {
+                    best.push(row.item);
                 }
-            }
+            });
             pick = pickWeighted(best, [], ctx.rand);
             if (pick) ctx.counters.degraded++;
         }
-        if (pick) {
-            mergeTags(ctx.usedTags, pick.tags);
-            mergeTags(ctx.usedBans, pick.bans);
-            settleRequires(pick, ctx.usedTags, ctx.pending);
-        }
+
+        if (pick) settlePick(pick, axisKey, ctx);
         return pick;
     }
 
     // ---------------------------------------------------------------------
     // 单轴抽取
     // ---------------------------------------------------------------------
-    function pickCount(axis, poolLength, rand) {
-        var lo = Math.max(1, axis.minPicks || 1);
-        var hi = Math.max(lo, axis.maxPicks || 1);
-        var count = lo + Math.floor(rand() * (hi - lo + 1));
-        if (count > poolLength) count = poolLength;
-        if (count < 1) count = 0;
-        return count;
-    }
-
-    // 创作限制抽两条时不许同组：第二条起先剔掉已抽组，剔空则回退原池并记一次退化
-    function narrowByGroup(pool, picks, counters) {
+    // 组内抽第二条起先剔掉已抽的 name，剔空则回退原池并记一次退化
+    function narrowByName(pool, picks, counters) {
         if (!picks || picks.length === 0) return pool;
         var used = {};
         picks.forEach(function (picked) {
-            if (picked && picked.group) used[picked.group] = true;
+            if (picked && picked.name) used[picked.name] = true;
         });
-        var narrowed = pool.filter(function (candidate) { return !used[candidate.group]; });
+        var narrowed = pool.filter(function (candidate) { return !used[candidate.name]; });
         if (narrowed.length === 0) {
             counters.degraded++;
             return pool;
@@ -395,39 +232,135 @@ window.GIG = window.GIG || {};
         return narrowed;
     }
 
-    function drawAxis(axis, ctx) {
-        var key = axis.key;
-        var pool = ctx.data[key] || [];
-        if (pool.length === 0) return [];
+    // 本轴在 data 里有词条的组，按轴声明的顺序返回；没有 groups 时返回空数组，走兼容路径
+    function activeGroups(axis, pool) {
+        var groups = Array.isArray(axis.groups) ? axis.groups : [];
+        var out = [];
+        groups.forEach(function (group) {
+            var items = pool.filter(function (item) { return item.group === group.id; });
+            if (items.length > 0) out.push({ group: group, items: items });
+        });
+        return out;
+    }
 
-        // 机制至少一条核心机制
-        if (key === 'mechanic') {
-            var n = pickCount(axis, pool.length, ctx.rand);
-            if (n === 0) return [];
-            var result = [];
-            var corePool = pool.filter(function (item) { return item.weight === 'core'; });
-            var first = chooseOne(corePool.length > 0 ? corePool : pool, [], ctx);
-            if (first) result.push(first);
-            for (var i = 1; i < n; i++) {
-                var next = chooseOne(pool, namesOf(result), ctx);
-                if (!next) break;
-                result.push(next);
+    // 单条抽取：先避开 avoidNames，避不开再放宽，重抽时用它保证尽量换一条
+    function chooseAvoiding(candidates, avoidNames, pickedNames, axisKey, ctx) {
+        var item = null;
+        if (avoidNames.length > 0) item = chooseOne(candidates, avoidNames.concat(pickedNames), axisKey, ctx);
+        if (!item) item = chooseOne(candidates, pickedNames, axisKey, ctx);
+        return item;
+    }
+
+    // 按组抽取一条轴：组按声明顺序逐个处理，组内抽 picks 条且 name 不重复，结果按组顺序排列。
+    // avoidNames 用于重抽，尽量避开旧词条；legacyCount 只在轴没有任何可用组时决定条数。
+    function drawFromPool(axis, pool, ctx, avoidNames, legacyCount) {
+        var groups = activeGroups(axis, pool);
+        var result = [];
+        if (groups.length === 0) {
+            var want = legacyCount > 0 ? Math.min(legacyCount, pool.length) : Math.max(1, axis.minPicks || 1);
+            for (var j = 0; j < want; j++) {
+                var flat = chooseAvoiding(pool, avoidNames, namesOf(result), axis.key, ctx);
+                if (!flat) break;
+                result.push(flat);
             }
             return result;
         }
-
-        var want = pickCount(axis, pool.length, ctx.rand);
-        var picks = [];
-        for (var j = 0; j < want; j++) {
-            var candidatePool = axis.key === 'limit' ? narrowByGroup(pool, picks, ctx.counters) : pool;
-            var item = chooseOne(candidatePool, namesOf(picks), ctx);
-            if (!item) break;
-            picks.push(item);
-        }
-        return picks;
+        groups.forEach(function (entry) {
+            var n = Math.min(Math.max(1, entry.group.picks || 1), entry.items.length);
+            var groupPicks = [];
+            for (var i = 0; i < n; i++) {
+                var candidates = narrowByName(entry.items, groupPicks, ctx.counters);
+                var item = chooseAvoiding(candidates, avoidNames, namesOf(groupPicks), axis.key, ctx);
+                if (!item) break;
+                groupPicks.push(item);
+            }
+            groupPicks.forEach(function (item) { result.push(item); });
+        });
+        return result;
     }
 
-    // 重抽某轴：先按当前选区重建已用标记，再走同一套过滤抽取
+    // ---------------------------------------------------------------------
+    // 生成上下文
+    // ---------------------------------------------------------------------
+    function buildContext(opts) {
+        opts = opts || {};
+        var axes = opts.axes || GIG.axes || [];
+        var data = opts.data || GIG.data || {};
+        var axisMap = {};
+        axes.forEach(function (axis) { axisMap[axis.key] = axis; });
+        var enabledKeys = opts.enabledKeys || null;
+        var activeAxes = axes.filter(function (axis) {
+            if (enabledKeys && enabledKeys.has && !enabledKeys.has(axis.key)) return false;
+            if (enabledKeys && Array.isArray(enabledKeys) && enabledKeys.indexOf(axis.key) === -1) return false;
+            return (data[axis.key] || []).length > 0;
+        });
+        var baseOrder = opts.drawOrder || GIG.drawOrder || DRAW_ORDER;
+        var order = baseOrder.filter(function (key) {
+            return activeAxes.some(function (axis) { return axis.key === key; });
+        });
+        activeAxes.forEach(function (axis) {
+            if (order.indexOf(axis.key) === -1) order.push(axis.key);
+        });
+        return {
+            axes: axes,
+            activeAxes: activeAxes,
+            axisMap: axisMap,
+            data: data,
+            order: order,
+            lockedKeys: opts.lockedKeys || new Set(),
+            // 标记互斥表已从契约移除，exclusions 保留入参只为旧调用不报错
+            exclusions: opts.exclusions || [],
+            selectedRefs: {},
+            forbiddenRefs: {},
+            usedTags: {},
+            inRepair: false,
+            counters: { prevented: 0, degraded: 0, degradedByAxis: {} },
+            rand: opts.rand || Math.random,
+            sel: {},
+            trace: null
+        };
+    }
+
+    function copyLocked(ctx, prevSel) {
+        if (!prevSel) return;
+        ctx.lockedKeys.forEach(function (key) {
+            var value = prevSel[key];
+            if (!value) return;
+            if (!ctx.axisMap[key]) return;
+            if (!(ctx.data[key] || []).length) return;
+            ctx.sel[key] = Array.isArray(value) ? value.slice() : [value];
+            ctx.sel[key].forEach(function (item) {
+                if (!item) return;
+                ctx.selectedRefs[refOf(key, item)] = true;
+                (item.bans || []).forEach(function (ref) { ctx.forbiddenRefs[ref] = true; });
+                mergeTags(ctx.usedTags, item.tags);
+            });
+        });
+    }
+
+    function drawAxis(axis, ctx) {
+        var pool = ctx.data[axis.key] || [];
+        if (pool.length === 0) return [];
+        return drawFromPool(axis, pool, ctx, [], 0);
+    }
+
+    // 为某轴重抽时按其余已选词条重建引用表：跳过该轴，其余卡不受影响
+    function rebuildRefTables(ctx, skipKey) {
+        ctx.selectedRefs = {};
+        ctx.forbiddenRefs = {};
+        ctx.usedTags = {};
+        Object.keys(ctx.sel).forEach(function (axisKey) {
+            if (axisKey === skipKey) return;
+            (ctx.sel[axisKey] || []).forEach(function (item) {
+                if (!item) return;
+                ctx.selectedRefs[refOf(axisKey, item)] = true;
+                (item.bans || []).forEach(function (ref) { ctx.forbiddenRefs[ref] = true; });
+                mergeTags(ctx.usedTags, item.tags);
+            });
+        });
+    }
+
+    // 重抽某轴：先按其余已选词条重建已禁集合，再按组重建本轴，尽量避开旧词条
     function redrawAxis(key, ctx) {
         var axis = ctx.axisMap[key];
         if (!axis) return;
@@ -435,35 +368,8 @@ window.GIG = window.GIG || {};
         if (pool.length === 0) return;
         var old = ctx.sel[key] || [];
 
-        if (key === 'mechanic' && old.length > 0) {
-            var keepPicks = old.slice(1);
-            ctx.usedTags = usedTagsForRedraw(ctx, key, namesOf(keepPicks));
-            var newPick = chooseOne(pool, namesOf(old), ctx);
-            if (!newPick) return;
-            var nextPicks = [newPick].concat(keepPicks);
-            var hasCore = nextPicks.some(function (item) { return item.weight === 'core'; });
-            if (!hasCore) {
-                var cores = pool.filter(function (item) {
-                    return item.weight === 'core' && nextPicks.every(function (p) { return p.name !== item.name; });
-                });
-                var corePick = chooseOne(cores, [], ctx);
-                if (corePick) nextPicks[0] = corePick;
-            }
-            ctx.sel[key] = nextPicks;
-            return;
-        }
-
-        ctx.usedTags = usedTagsForRedraw(ctx, key, []);
-        var oldNames = namesOf(old);
-        var want = Math.max(1, old.length);
-        var picks = [];
-        for (var i = 0; i < want; i++) {
-            var candidatePool = key === 'limit' ? narrowByGroup(pool, picks, ctx.counters) : pool;
-            var item = chooseOne(candidatePool, oldNames.concat(namesOf(picks)), ctx);
-            if (!item) item = chooseOne(candidatePool, namesOf(picks), ctx);
-            if (!item) break;
-            picks.push(item);
-        }
+        rebuildRefTables(ctx, key);
+        var picks = drawFromPool(axis, pool, ctx, namesOf(old), Math.max(1, old.length));
         if (picks.length === 0) return;
         ctx.sel[key] = picks;
     }
@@ -503,7 +409,7 @@ window.GIG = window.GIG || {};
                 trace.fixes.push({
                     round: rounds + 1,
                     kind: first.kind,
-                    tags: first.tags || [],
+                    ref: first.ref || '',
                     detail: first.detail,
                     target: target,
                     targetLabel: ctx.axisMap[target].label,
@@ -516,87 +422,9 @@ window.GIG = window.GIG || {};
         return checkAll(ctx.sel, ctx);
     }
 
-    // ---------------------------------------------------------------------
-    // 生成上下文
-    // ---------------------------------------------------------------------
-    function buildContext(opts) {
-        var axes = opts.axes || GIG.axes || [];
-        var data = opts.data || GIG.data || {};
-        var axisMap = {};
-        axes.forEach(function (axis) { axisMap[axis.key] = axis; });
-        var enabledKeys = opts.enabledKeys || null;
-        var activeAxes = axes.filter(function (axis) {
-            if (enabledKeys && enabledKeys.has && !enabledKeys.has(axis.key)) return false;
-            if (enabledKeys && Array.isArray(enabledKeys) && enabledKeys.indexOf(axis.key) === -1) return false;
-            return (data[axis.key] || []).length > 0;
-        });
-        var order = DRAW_ORDER.filter(function (key) {
-            return activeAxes.some(function (axis) { return axis.key === key; });
-        });
-        activeAxes.forEach(function (axis) {
-            if (order.indexOf(axis.key) === -1) order.push(axis.key);
-        });
-        var exclusions = expandExclusions(opts.exclusions || GIG.tagExclusions || []);
-        var poolTags = {};
-        var upcoming = {};
-        activeAxes.forEach(function (axis) {
-            var tags = {};
-            (data[axis.key] || []).forEach(function (item) { addTagCounts(tags, item.tags); });
-            poolTags[axis.key] = tags;
-            addTagCounts(upcoming, Object.keys(tags).reduce(function (list, tag) {
-                for (var i = 0; i < tags[tag]; i++) list.push(tag);
-                return list;
-            }, []));
-        });
-        return {
-            axes: axes,
-            activeAxes: activeAxes,
-            axisMap: axisMap,
-            data: data,
-            order: order,
-            lockedKeys: opts.lockedKeys || new Set(),
-            exclusions: exclusions,
-            conflictMap: buildConflictMap(exclusions),
-            poolTags: poolTags,
-            upcoming: upcoming,
-            usedTags: {},
-            usedBans: {},
-            pending: {},
-            counters: { prevented: 0, degraded: 0, degradedByAxis: {} },
-            rand: opts.rand || Math.random,
-            sel: {},
-            trace: null
-        };
-    }
-
-    function copyLocked(ctx, prevSel) {
-        if (!prevSel) return;
-        ctx.lockedKeys.forEach(function (key) {
-            var value = prevSel[key];
-            if (!value) return;
-            if (!ctx.axisMap[key]) return;
-            if (!(ctx.data[key] || []).length) return;
-            ctx.sel[key] = Array.isArray(value) ? value.slice() : [value];
-            ctx.sel[key].forEach(function (item) {
-                mergeTags(ctx.usedTags, item && item.tags);
-                mergeTags(ctx.usedBans, item && item.bans);
-            });
-        });
-    }
-
-    function dropPoolFromUpcoming(ctx, key) {
-        var tags = ctx.poolTags[key] || {};
-        Object.keys(tags).forEach(function (tag) {
-            if (!ctx.upcoming[tag]) return;
-            ctx.upcoming[tag] -= tags[tag];
-            if (ctx.upcoming[tag] < 0) ctx.upcoming[tag] = 0;
-        });
-    }
-
     function drawAll(ctx) {
         ctx.order.forEach(function (key) {
-            // 已锁定的轴不重抽，但它的词条已经在 copyLocked 里计入已用标记
-            dropPoolFromUpcoming(ctx, key);
+            // 已锁定的轴不重抽，但它的词条已经在 copyLocked 里计入引用表
             if (ctx.sel[key] && ctx.sel[key].length) return;
             var axis = ctx.axisMap[key];
             var before = ctx.counters.degraded;
@@ -609,9 +437,26 @@ window.GIG = window.GIG || {};
         });
     }
 
-    function attemptGenerate(opts, prevSel) {
-        var ctx = buildContext(opts);
-        var trace = {
+    // 每轴每组的抽中条数：按轴声明的组统计，未声明组的词条记在 '' 下
+    function tallyPicks(ctx, trace) {
+        trace.picks = {};
+        trace.picksByGroup = {};
+        Object.keys(ctx.sel).forEach(function (key) {
+            var list = ctx.sel[key] || [];
+            trace.picks[key] = list.length;
+            var byGroup = {};
+            var axis = ctx.axisMap[key];
+            ((axis && axis.groups) || []).forEach(function (group) { byGroup[group.id] = 0; });
+            list.forEach(function (item) {
+                var id = item && item.group ? item.group : '';
+                byGroup[id] = (byGroup[id] || 0) + 1;
+            });
+            trace.picksByGroup[key] = byGroup;
+        });
+    }
+
+    function emptyTrace() {
+        return {
             residual: [],
             ok: true,
             fixes: [],
@@ -619,8 +464,14 @@ window.GIG = window.GIG || {};
             degradedPicks: 0,
             degradedByAxis: {},
             preventedByFilter: 0,
-            picks: {}
+            picks: {},
+            picksByGroup: {}
         };
+    }
+
+    function attemptGenerate(opts, prevSel) {
+        var ctx = buildContext(opts);
+        var trace = emptyTrace();
         copyLocked(ctx, prevSel);
         drawAll(ctx);
 
@@ -630,9 +481,7 @@ window.GIG = window.GIG || {};
         trace.preventedByFilter = ctx.counters.prevented;
         trace.degradedPicks = ctx.counters.degraded;
         trace.degradedByAxis = ctx.counters.degradedByAxis;
-        Object.keys(ctx.sel).forEach(function (key) {
-            trace.picks[key] = (ctx.sel[key] || []).length;
-        });
+        tallyPicks(ctx, trace);
 
         return { sel: ctx.sel, trace: trace };
     }
@@ -682,29 +531,48 @@ window.GIG = window.GIG || {};
         if (opts.lockedKeys && opts.lockedKeys.has && opts.lockedKeys.has(key)) return null;
         if (ctx.sel[key]) redrawAxis(key, ctx);
 
-        var trace = {
-            residual: [],
-            ok: true,
-            fixes: [],
-            retries: 0,
-            degradedPicks: 0,
-            degradedByAxis: {},
-            preventedByFilter: 0,
-            picks: {}
-        };
+        var trace = emptyTrace();
         trace.residual = runRepair(ctx, trace);
         trace.ok = trace.residual.length === 0;
         trace.preventedByFilter = ctx.counters.prevented;
         trace.degradedPicks = ctx.counters.degraded;
         trace.degradedByAxis = ctx.counters.degradedByAxis;
-        Object.keys(ctx.sel).forEach(function (k) {
-            trace.picks[k] = (ctx.sel[k] || []).length;
-        });
+        tallyPicks(ctx, trace);
         return { sel: ctx.sel, trace: trace };
     }
 
+    // ---------------------------------------------------------------------
+    // 兼容导出：标记族与互斥表已从契约移除，以下函数保留只为旧调用不报错
+    // ---------------------------------------------------------------------
+    function familyExclusionPairs() {
+        return [];
+    }
+
+    function expandExclusions(exclusions) {
+        var list = exclusions || [];
+        var seen = {};
+        var out = [];
+        list.forEach(function (pair) {
+            if (!pair || pair.length !== 2) return;
+            var key = pair.slice().sort().join('|');
+            if (seen[key]) return;
+            seen[key] = true;
+            out.push(pair);
+        });
+        return out;
+    }
+
+    function buildConflictMap(exclusions) {
+        var map = {};
+        expandExclusions(exclusions).forEach(function (pair) {
+            (map[pair[0]] = map[pair[0]] || {})[pair[1]] = true;
+            (map[pair[1]] = map[pair[1]] || {})[pair[0]] = true;
+        });
+        return map;
+    }
+
     GIG.engine = {
-        VERSION: '2.0.0',
+        VERSION: '3.0.0',
         MAX_REPAIR_ROUNDS: MAX_REPAIR_ROUNDS,
         MAX_OUTER_RETRIES: MAX_OUTER_RETRIES,
         DRAW_ORDER: DRAW_ORDER,

@@ -68,7 +68,7 @@
                 </div>
                 <div class="flex items-center gap-2 min-w-0">
                     <h1 class="text-lg font-bold tracking-tight text-od-bright truncate">游戏创意生成器</h1>
-                    <span id="axesCount" class="hidden sm:inline text-[11px] font-mono text-od-muted">29 轴 · 启用 0</span>
+                    <span id="axesCount" class="hidden sm:inline text-[11px] font-mono text-od-muted">六卡 · 启用 0</span>
                 </div>
             </div>
         </div>
@@ -94,10 +94,10 @@
                     <span>解锁全部</span>
                 </button>
             </div>
-            <p class="text-xs text-od-muted">三个按钮依次是开关这条轴、只重抽这条轴、锁定这条轴</p>
+            <p class="text-xs text-od-muted">六张卡各抽一条，拼成一段话。三个按钮依次是开关这张卡、重抽这张卡、锁定这张卡</p>
         </section>
 
-        <!-- 两栏工作区：窄屏时输出区排在轴面板之前 -->
+        <!-- 两栏工作区：窄屏时输出区排在卡面板之前 -->
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-5 items-start">
 
             <!-- 输出区 -->
@@ -105,7 +105,7 @@
                 <div class="px-4 py-3 border-b border-od-border bg-od-panel flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-2 h-2 rounded-full bg-od-blue shrink-0"></span>
-                        <h2 class="text-base font-bold text-od-bright">开发提示词</h2>
+                        <h2 class="text-base font-bold text-od-bright">创意提示词</h2>
                         <span id="traceLabel" class="text-[11px] font-mono text-od-muted truncate"></span>
                     </div>
                     <div class="flex items-center gap-3">
@@ -134,12 +134,12 @@
                 <article id="readContainer" class="flex-1 p-6 sm:p-8 space-y-4 text-[17px] leading-[1.9]"></article>
             </section>
 
-            <!-- 轴面板：四层折叠 -->
+            <!-- 卡面板：按作用层分两组折叠 -->
             <section class="lg:order-1 flex flex-col rounded-xl bg-od-card border border-od-border shadow-md shadow-black/20 overflow-hidden">
                 <div class="px-4 py-2.5 border-b border-od-border/70 bg-od-panel/50 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm font-semibold text-od-bright">创意要素</span>
-                        <span id="lockCount" class="hidden px-2 py-0.5 rounded bg-od-yellow/15 border border-od-yellow/40 text-xs font-mono text-od-yellow">已锁定 0 项</span>
+                        <span class="text-sm font-semibold text-od-bright">六张卡</span>
+                        <span id="lockCount" class="hidden px-2 py-0.5 rounded bg-od-yellow/15 border border-od-yellow/40 text-xs font-mono text-od-yellow">已锁定 0 张</span>
                     </div>
                 </div>
                 <div id="axesPanel" class="p-2.5 sm:p-3 flex flex-col gap-2"></div>
@@ -147,7 +147,7 @@
         </div>
     </main>
 
-    <!-- 顺序固定：轴定义、引擎、提示词模板、界面。各轴词条由 app/render.js 启动时按轴动态引入。 -->
+    <!-- 顺序固定：卡定义、引擎、产物模板、界面。各卡词条由 app/render.js 启动时按卡动态引入。 -->
     <script src="data/axes.js"></script>
     <script src="app/engine.js"></script>
     <script src="app/prompt.js"></script>
