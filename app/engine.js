@@ -690,24 +690,6 @@ window.GIG = window.GIG || {};
         var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
         if (pool.length === 0) return [];
 
-        // 玩法类型双抽：主类型先抽，副类型从其他分组抽
-        if (key === 'genre' && axis.maxPicks >= 2) {
-            var count = pickCount(axis, pool.length, ctx.rand);
-            if (count < 2) {
-                var solo = chooseOne(pool, refs, [], ctx);
-                return solo ? [solo] : [];
-            }
-            var primary = chooseOne(pool, refs, [], ctx);
-            if (!primary) return [];
-            // 两条玩法类型之间不要求 combat 与 space 交集；副类型与主类型都只作参照，不设锚点。
-            // 后续轴的 combat 锚点由机制第一条给出，见 syncAnchorCombat。
-            var secondary = chooseOne(pool, refs, [primary.name], ctx, true);
-            if (!secondary) {
-                var fallback = chooseOne(pool, refs, [primary.name], ctx);
-                return fallback ? [primary, fallback] : [primary];
-            }
-            return [primary, secondary];
-        }
 
         // 机制至少一条核心机制
         if (key === 'mechanic') {
@@ -757,19 +739,6 @@ window.GIG = window.GIG || {};
         var old = ctx.sel[key] || [];
         var refs = getCrossRefs(key, ctx.sel, ctx.lockedKeys);
 
-        if (key === 'genre' && old.length >= 2) {
-            // 保留亲和度较高的一条，重抽另一条；同组不再拦
-            var aff0 = crossAffinity(refs, old[0]);
-            var aff1 = crossAffinity(refs, old[1]);
-            var keepIndex = aff0 >= aff1 ? 0 : 1;
-            var keep = old[keepIndex];
-            ctx.usedTags = usedTagsForRedraw(ctx, key, [keep.name]);
-            var next = chooseOne(pool, refs, [keep.name], ctx, true);
-            if (next) {
-                ctx.sel[key] = keepIndex === 0 ? [keep, next] : [next, keep];
-            }
-            return;
-        }
 
         if (key === 'mechanic' && old.length > 0) {
             var keepPicks = old.slice(1);
@@ -1036,9 +1005,6 @@ window.GIG = window.GIG || {};
         trace.residual = runRepair(ctx, trace);
         trace.ok = trace.residual.length === 0;
 
-        if (ctx.sel.genre && ctx.sel.genre.length >= 2) {
-            trace.interlock = decideInterlock(ctx.sel.genre[0], ctx.sel.genre[1]);
-        }
 
         trace.affinity = affinityMap(ctx);
         trace.avgAffinity = avgAffinity(trace.affinity);
@@ -1117,9 +1083,6 @@ window.GIG = window.GIG || {};
         };
         trace.residual = runRepair(ctx, trace);
         trace.ok = trace.residual.length === 0;
-        if (ctx.sel.genre && ctx.sel.genre.length >= 2) {
-            trace.interlock = decideInterlock(ctx.sel.genre[0], ctx.sel.genre[1]);
-        }
         trace.affinity = affinityMap(ctx);
         trace.avgAffinity = avgAffinity(trace.affinity);
         trace.preventedByFilter = ctx.counters.prevented;

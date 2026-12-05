@@ -14,8 +14,8 @@ window.GIG.data = window.GIG.data || {};
     var AXES = [
         {
             key: 'genre', label: '玩法类型', layer: 'play',
-            minPicks: 1, maxPicks: 2, target: 65, defaultOn: true, color: 'purple',
-            hint: '这款游戏的核心玩法类型是什么，抽两条时按主副分工',
+            minPicks: 1, maxPicks: 1, target: 65, defaultOn: true, color: 'purple',
+            hint: '这款游戏的核心玩法类型是什么，只抽一条',
             groups: [
                 { id: 'action', label: '动作与格斗' },
                 { id: 'shooter', label: '射击' },

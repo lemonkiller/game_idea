@@ -145,10 +145,6 @@ window.GIG = window.GIG || {};
         var borderClass = locked
             ? 'bg-od-yellow/5 border-od-yellow/70'
             : (on ? 'bg-od-bg/75 border-od-border/80' : 'bg-od-panel/50 border-od-border/40');
-        var interlock = '';
-        if (axis.key === 'genre' && state.trace && state.trace.interlock) {
-            interlock = '<span class="px-1.5 py-0.5 rounded bg-od-cyan/10 border border-od-cyan/40 text-[11px] font-mono text-od-cyan">咬合：' + escapeHtml(state.trace.interlock.mode) + '</span>';
-        }
         return ''
             + '<div class="px-3 py-2.5 rounded-lg border flex flex-col gap-1.5 min-w-0 transition-colors ' + borderClass + '">'
             + '  <div class="flex items-center justify-between gap-2">'
@@ -163,7 +159,7 @@ window.GIG = window.GIG || {};
             + '      <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
             + '    </div>'
             + '  </div>'
-            + '  <div class="flex flex-wrap items-center gap-1.5 ' + (on ? '' : 'opacity-50') + '">' + itemChips(axis, picks) + interlock + '</div>'
+            + '  <div class="flex flex-wrap items-center gap-1.5 ' + (on ? '' : 'opacity-50') + '">' + itemChips(axis, picks) + '</div>'
             + (missing
                 ? '<div class="text-[11px] font-mono text-od-red">缺少 data/' + axis.key + '.js，本轴不参与生成</div>'
                 : '<div class="text-[11px] text-od-muted truncate" title="' + escapeHtml(axis.hint) + '">' + escapeHtml(axis.hint) + '</div>')
@@ -209,7 +205,6 @@ window.GIG = window.GIG || {};
         if (state.trace) {
             var t = state.trace;
             traceText = '平均亲和 ' + t.avgAffinity + ' · 修复 ' + t.fixes.length + ' 次 · 重试 ' + t.retries + ' 次';
-            if (t.interlock) traceText += ' · 咬合 ' + t.interlock.mode;
             if (!t.ok) traceText += ' · 残留冲突 ' + t.residual.length;
         }
         if (el.traceLabel) el.traceLabel.textContent = traceText;
@@ -266,7 +261,7 @@ window.GIG = window.GIG || {};
         if (!result) return;
         state.sel = result.sel;
         state.trace = result.trace;
-        state.doc = GIG.prompt.compile(result.sel, { interlock: result.trace.interlock });
+        state.doc = GIG.prompt.compile(result.sel);
         renderAll(true);
     }
 
