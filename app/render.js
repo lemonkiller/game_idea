@@ -99,9 +99,12 @@ window.GIG = window.GIG || {};
     var LOCK_ICON_LOCKED = '<svg class="w-3.5 h-3.5 text-od-yellow" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg>';
     var LOCK_ICON_OPEN = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-bright" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>';
     var REROLL_ICON = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-cyan" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992V4.356M2.985 19.644v-4.992m0 0h4.992M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182M2.985 14.652a8.25 8.25 0 0013.803 3.701l3.181-3.181"/></svg>';
+    // 轴的开关：睁眼表示这条轴参与生成，斜线眼表示已关闭
+    var EYE_ICON_ON = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-bright" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>';
+    var EYE_ICON_OFF = '<svg class="w-3.5 h-3.5 text-od-muted group-hover:text-od-bright" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/></svg>';
 
     // 一张卡片放一个抽中的元素。同一轴抽到多个元素时各占一张卡片，卡片高度固定。
-    // 卡片上只有四样东西：维度名、元素名、重抽按钮、锁定按钮。
+    // 卡片上是五样东西：维度名、元素名、开关按钮、重抽按钮、锁定按钮。文字区平铺在左，不再是按钮。
     function elementCard(axis, item) {
         var on = state.enabled.has(axis.key);
         var locked = state.locked.has(axis.key);
@@ -122,14 +125,15 @@ window.GIG = window.GIG || {};
             if (item.minLoop) title += '\n分钟级：' + item.minLoop;
             if (item.hourLoop) title += '\n小时级：' + item.hourLoop;
         }
+        var toggleIcon = on ? EYE_ICON_ON : EYE_ICON_OFF;
+        var btnClass = 'group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0';
         return ''
             + '<div class="h-9 flex items-center gap-1 px-2 rounded-lg border min-w-0 transition-colors ' + borderClass + '">'
-            + '  <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '点击关闭这条轴' : '点击开启这条轴') + '" class="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">'
-            + '    <span class="text-[11px] font-mono shrink-0 ' + (on ? style.chip.split(' ')[0] : 'text-od-muted') + '">' + escapeHtml(axis.label) + '</span>'
-            + '    <span class="text-[13px] truncate ' + nameClass + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(name) + '</span>'
-            + '  </button>'
-            + '  <button type="button" data-reroll="' + axis.key + '" title="只重抽这条轴" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0">' + REROLL_ICON + '</button>'
-            + '  <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="group p-1 rounded hover:bg-od-card transition-colors cursor-pointer shrink-0">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
+            + '  <span class="text-[11px] font-mono shrink-0 ' + (on ? style.chip.split(' ')[0] : 'text-od-muted') + '">' + escapeHtml(axis.label) + '</span>'
+            + '  <span class="text-[13px] truncate flex-1 min-w-0 ' + nameClass + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(name) + '</span>'
+            + '  <button type="button" data-toggle="' + axis.key + '" title="' + (on ? '关闭这条轴' : '开启这条轴') + '" class="' + btnClass + '">' + toggleIcon + '</button>'
+            + '  <button type="button" data-reroll="' + axis.key + '" title="只重抽这条轴" class="' + btnClass + '">' + REROLL_ICON + '</button>'
+            + '  <button type="button" data-lock="' + axis.key + '" title="' + (locked ? '点击解锁' : '点击锁定，生成时保留') + '" class="' + btnClass + '">' + (locked ? LOCK_ICON_LOCKED : LOCK_ICON_OPEN) + '</button>'
             + '</div>';
     }
 
